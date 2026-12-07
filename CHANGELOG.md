@@ -1,3 +1,12 @@
+## 0.9.1
+
+- **Fix**: Return exit code `0` (`ExitCode.success`) when invoking `--help`, `help`, or `check --help`, and register `check` options on `CheckCoverageCommand` so `cover check --help` displays full subcommand usage.
+- **Fix**: Resolve package version statically via `lib/src/version.dart` so `cover --version` works reliably in AOT-compiled binaries (`dart compile exe` / `dart install`).
+- **Fix**: Normalize file paths in LCOV `.info` records relative to the working directory with POSIX separators to enable hybrid `.info` + `.json` merging and cross-platform `--excluded-paths` filtering.
+- **Fix**: Harden `_validatePath` symlink resolution across ancestor directories when target files do not exist yet, and remove remaining synchronous I/O in `CoverageService`.
+- **Fix**: Sort uncovered line numbers in `toGitHubAnnotations` before grouping contiguous ranges.
+- **Chore**: Align `environment.sdk` constraint to `^3.6.0` for Dart Workspaces compatibility, fix Codecov LCOV upload in CI, update `README.md`, and modernize `.agents/` guidelines and skills.
+
 ## 0.9.0
 
 - **Feat**: Added `--file-min-coverage` (abbr: `-c`) option to the `check` command to enforce a minimum coverage percentage on individual files.

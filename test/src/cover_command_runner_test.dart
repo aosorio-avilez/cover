@@ -90,6 +90,43 @@ void main() {
     expect(exitCode, ExitCode.success.code);
     verify(() => console.writeLine(any()));
   });
+
+  test('verify --help returns success exit code', () async {
+    final exitCode = await commandRunner.run(['--help']);
+    expect(exitCode, ExitCode.success.code);
+  });
+
+  test('verify check --help returns success exit code', () async {
+    final exitCode = await commandRunner.run(['check', '--help']);
+    expect(exitCode, ExitCode.success.code);
+  });
+
+  test('verify help check returns success exit code', () async {
+    final exitCode = await commandRunner.run(['help', 'check']);
+    expect(exitCode, ExitCode.success.code);
+  });
+
+  test('verify check options work both before and after subcommand', () async {
+    final afterExit = await commandRunner.run([
+      'check',
+      '--path',
+      'test/stubs/lcov_incomplete.info',
+      '--min-coverage',
+      '90',
+      '--no-display-files',
+    ]);
+    final beforeExit = await commandRunner.run([
+      '--path',
+      'test/stubs/lcov_incomplete.info',
+      '--min-coverage',
+      '90',
+      '--no-display-files',
+      'check',
+    ]);
+
+    expect(afterExit, ExitCode.success.code);
+    expect(beforeExit, ExitCode.success.code);
+  });
 }
 
 void verifyConsoleWrites(Console console) {

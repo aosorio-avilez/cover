@@ -1,14 +1,9 @@
 import 'dart:io';
 
 import 'package:cover/src/cover_command_runner.dart';
+import 'package:cover/src/models/exit_code.dart';
 
 Future<void> main(List<String> args) async {
-  await _flushThenExit(await CoverCommandRunner().run(args));
-}
-
-Future<void> _flushThenExit(int? status) {
-  return Future.wait<void>([
-    stdout.close(),
-    stderr.close(),
-  ]).then<void>((_) => exit(status ?? 1));
+  final status = await CoverCommandRunner().run(args);
+  exitCode = status ?? ExitCode.success.code;
 }

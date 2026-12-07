@@ -142,5 +142,79 @@ void main() {
         }
       },
     );
+
+    test(
+      'Path Traversal: should throw when non-existent target sits under symlink pointing outside working directory',
+      () async {
+        final outsideDir = await Directory.systemTemp.createTemp(
+          'cover_security_outside_dir',
+        );
+        final workDir = await Directory.systemTemp.createTemp(
+          'cover_security_work_dir',
+        );
+        final linkDir = path.join(workDir.path, 'linked_dir');
+
+        try {
+          await Link(linkDir).create(outsideDir.path);
+          final service = CoverageService(currentDirectory: workDir);
+
+          await expectLater(
+            service.checkCoverage(
+              filePath: 'linked_dir/nested/missing.info',
+              minCoverage: 0,
+            ),
+            throwsA(
+              isA<FormatException>().having(
+                (e) => e.message,
+                'message',
+                contains(
+                  'File path must be within the current working directory.',
+                ),
+              ),
+            ),
+          );
+        } finally {
+          if (outsideDir.existsSync()) await outsideDir.delete(recursive: true);
+          if (workDir.existsSync()) await workDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
+      'Path Normalization: merges .info with workspace absolute path and .json with relative path',
+      () async {
+        final workDir = await Directory.systemTemp.createTemp(
+          'cover_hybrid_merge',
+        );
+        try {
+          final covDir = Directory(path.join(workDir.path, 'coverage'));
+          await covDir.create();
+
+          await File(path.join(workDir.path, 'pubspec.yaml')).writeAsString(
+            'name: demo_app\n',
+          );
+
+          final absSource = path.join(workDir.path, 'lib', 'app.dart');
+          await File(path.join(covDir.path, 'a.info')).writeAsString(
+            'TN:\nSF:$absSource\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n',
+          );
+          await File(path.join(covDir.path, 'b.json')).writeAsString(
+            '{"type":"CodeCoverage","coverage":[{"source":"package:demo_app/app.dart","hits":[1,0,2,1]}]}',
+          );
+
+          final service = CoverageService(currentDirectory: workDir);
+          final result = await service.checkCoverage(
+            filePath: 'coverage',
+            minCoverage: 100,
+          );
+
+          expect(result.files.length, 1);
+          expect(result.files.first.file, 'lib/app.dart');
+          expect(result.coverage, 100.0);
+        } finally {
+          if (workDir.existsSync()) await workDir.delete(recursive: true);
+        }
+      },
+    );
   });
 }

@@ -438,7 +438,8 @@ void main() {
         ]);
 
         expect(exitCode, ExitCode.fail.code);
-        verify(() => console.writeLine(any(), any())).called(3); // min, min file, current
+        verify(() => console.writeLine(any(), any()))
+            .called(3); // min, min file, current
       },
     );
 

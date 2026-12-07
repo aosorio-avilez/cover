@@ -27,8 +27,12 @@ jobs:
 
       - name: 🧪 Run Tests with Coverage
         run: melos run coverage
-      
+
+      - name: 📄 Format Coverage to LCOV
+        run: dart pub global run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
+
       - name: 📊 Upload Code Coverage
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info

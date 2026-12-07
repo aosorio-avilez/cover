@@ -36,12 +36,37 @@ void main() {
       final captured = verify(() => console.writeLine(captureAny())).captured;
       final output = captured.map((e) => e as String).join('\n');
 
-      expect(output, contains('::warning file=lib/src/api/auth_api_impl.dart,line=20,endLine=20::'));
-      expect(output, contains('::warning file=lib/src/api/auth_api_impl.dart,line=22,endLine=22::'));
-      expect(output, contains('Coverage is below threshold (100.0%). Lines 20-20 are not covered.'));
+      expect(
+        output,
+        contains(
+          '::warning file=lib/src/api/auth_api_impl.dart,line=20,endLine=20::',
+        ),
+      );
+      expect(
+        output,
+        contains(
+          '::warning file=lib/src/api/auth_api_impl.dart,line=22,endLine=22::',
+        ),
+      );
+      expect(
+        output,
+        contains(
+          'Coverage is below threshold (100.0%). Lines 20-20 are not covered.',
+        ),
+      );
 
-      expect(output, contains('::warning file=lib/src/pages/forgot_password_page.dart,line=33,endLine=35::'));
-      expect(output, contains('::warning file=lib/src/pages/forgot_password_page.dart,line=52,endLine=55::'));
+      expect(
+        output,
+        contains(
+          '::warning file=lib/src/pages/forgot_password_page.dart,line=33,endLine=35::',
+        ),
+      );
+      expect(
+        output,
+        contains(
+          '::warning file=lib/src/pages/forgot_password_page.dart,line=52,endLine=55::',
+        ),
+      );
     },
   );
 

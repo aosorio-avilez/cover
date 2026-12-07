@@ -135,7 +135,7 @@ extension RecordExtension on Record {
   List<String> toGitHubAnnotations({double minCoverage = 100.0}) {
     if (coveragePercentage >= minCoverage) return [];
 
-    final uncovered = uncoveredLines;
+    final uncovered = List<int>.of(uncoveredLines)..sort();
     if (uncovered.isEmpty) return [];
 
     final fileName = file ?? 'unknown';
