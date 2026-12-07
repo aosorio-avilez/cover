@@ -69,17 +69,21 @@ extension RecordExtension on Record {
     bool showUncovered = false,
     double minCoverage = 100.0,
     double? percentage,
+    bool useColor = true,
   }) {
     final currentPercentage = percentage ?? coveragePercentage;
-    final color =
-        currentPercentage.getCoverageColorAnsi(minCoverage: minCoverage);
+    final color = currentPercentage.getCoverageColorAnsi(
+      minCoverage: minCoverage,
+      useColor: useColor,
+    );
     final lines = this.lines;
 
     // Optimization: Use a fast-path for 100% coverage by using the `green100`
     // constant (a pre-interpolated string from `DoubleExtension`), which
     // eliminates redundant string allocations and interpolations.
-    final formattedPercentage =
-        currentPercentage == 100 ? green100 : '$color$currentPercentage%';
+    final formattedPercentage = !useColor
+        ? '$currentPercentage%'
+        : (currentPercentage == 100 ? green100 : '$color$currentPercentage%');
 
     final fileName = file ?? 'null';
     final sanitizedFile = fileName.sanitize();

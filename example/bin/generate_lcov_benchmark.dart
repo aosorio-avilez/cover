@@ -1,6 +1,6 @@
 import 'dart:io';
 
-void main() {
+Future<void> main() async {
   final output = File('params/benchmark_lcov.info');
 
   // Ensure parent directory exists
@@ -13,8 +13,7 @@ void main() {
   const numFiles = 10000;
   const linesPerFile = 10;
 
-  // ignore: avoid_print
-  print('Generating $numFiles files in benchmark_lcov.info...');
+  stdout.writeln('Generating $numFiles files in benchmark_lcov.info...');
 
   for (var i = 1; i <= numFiles; i++) {
     sink.writeln('SF:/virtual/project/lib/src/generated_file_$i.dart');
@@ -32,7 +31,6 @@ void main() {
       ..writeln('end_of_record');
   }
 
-  sink.close();
-  // ignore: avoid_print
-  print('Done! Benchmark file generated at ${output.path}');
+  await sink.close();
+  stdout.writeln('Done! Benchmark file generated at ${output.path}');
 }

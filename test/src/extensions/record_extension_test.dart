@@ -112,30 +112,32 @@ void main() {
       await file.delete();
     });
 
-    test('toRow handles showUncovered when there are no uncovered lines',
-        () async {
-      final file = File('test_no_uncovered_row.info');
-      await file.writeAsString(
-        'SF:test.dart\nDA:1,1\nDA:2,1\nLF:2\nLH:2\nend_of_record',
-      );
+    test(
+      'toRow handles showUncovered when there are no uncovered lines',
+      () async {
+        final file = File('test_no_uncovered_row.info');
+        await file.writeAsString(
+          'SF:test.dart\nDA:1,1\nDA:2,1\nLF:2\nLH:2\nend_of_record',
+        );
 
-      final records = await Parser.parse(file.path);
-      final record = records.first;
+        final records = await Parser.parse(file.path);
+        final record = records.first;
 
-      expect(record.uncoveredLines, isEmpty);
+        expect(record.uncoveredLines, isEmpty);
 
-      final rowWithUncovered = record.toRow(showUncovered: true);
-      expect(rowWithUncovered.length, 5);
-      expect(
-        rowWithUncovered[4].toString().replaceAll(
-              RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'),
-              '',
-            ),
-        isEmpty,
-      );
+        final rowWithUncovered = record.toRow(showUncovered: true);
+        expect(rowWithUncovered.length, 5);
+        expect(
+          rowWithUncovered[4].toString().replaceAll(
+            RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'),
+            '',
+          ),
+          isEmpty,
+        );
 
-      await file.delete();
-    });
+        await file.delete();
+      },
+    );
 
     test('toJson includes uncovered lines', () async {
       final file = File('test_uncovered_json.info');
@@ -152,9 +154,7 @@ void main() {
       await file.delete();
     });
 
-    test(
-        'toMarkdownRow returns a correctly formatted markdown row string with emojis',
-        () async {
+    test('toMarkdownRow returns a correctly formatted markdown row string with emojis', () async {
       final file = File('test_markdown.info');
       await file.writeAsString(
         'SF:test.dart\nDA:1,0\nDA:2,1\nLF:2\nLH:1\nend_of_record',
@@ -171,6 +171,9 @@ void main() {
       // With showUncovered
       final rowWithUncovered = record.toMarkdownRow(showUncovered: true);
       expect(rowWithUncovered, '| 🔴 | test.dart | 2 | 1 | 50.0% | 1 |');
+
+      final plainRow = record.toRow(useColor: false);
+      expect(plainRow[3], '50.0%');
 
       await file.delete();
     });

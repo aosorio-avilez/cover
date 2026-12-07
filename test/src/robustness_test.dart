@@ -44,9 +44,7 @@ void main() {
   });
 
   group('Robustness Tests', () {
-    test(
-        'verify check coverage command fails with invalid min-coverage (too high)',
-        () async {
+    test('verify check coverage command fails with invalid min-coverage (too high)', () async {
       final exitCode = await runner.run(['check', '--min-coverage', '101']);
       expect(exitCode, ExitCode.usage.code);
       verify(
@@ -57,21 +55,24 @@ void main() {
     });
 
     test(
-        'verify check coverage command fails with invalid min-coverage (too low)',
-        () async {
-      final exitCode = await runner.run(['check', '--min-coverage', '-1']);
-      expect(exitCode, ExitCode.usage.code);
-      verify(
-        () => console.writeErrorLine(
-          any(that: contains('Expected a number between 0 and 100')),
-        ),
-      ).called(1);
-    });
+      'verify check coverage command fails with invalid min-coverage (too low)',
+      () async {
+        final exitCode = await runner.run(['check', '--min-coverage', '-1']);
+        expect(exitCode, ExitCode.usage.code);
+        verify(
+          () => console.writeErrorLine(
+            any(that: contains('Expected a number between 0 and 100')),
+          ),
+        ).called(1);
+      },
+    );
 
     test('verify check coverage command JSON error reporting', () async {
       final service = CoverageServiceMock();
-      final runnerWithMock =
-          CoverCommandRunner(console: console, service: service);
+      final runnerWithMock = CoverCommandRunner(
+        console: console,
+        service: service,
+      );
 
       when(
         () => service.checkCoverage(
@@ -144,8 +145,10 @@ void main() {
 
     test('verify global exception handler catches unexpected errors', () async {
       final service = CoverageServiceMock();
-      final runnerWithMock =
-          CoverCommandRunner(console: console, service: service);
+      final runnerWithMock = CoverCommandRunner(
+        console: console,
+        service: service,
+      );
 
       when(
         () => service.checkCoverage(

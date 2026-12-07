@@ -58,8 +58,7 @@ void main() {
       );
     });
 
-    test('verify markdown output with --markdown and --show-uncovered',
-        () async {
+    test('verify markdown output with --markdown and --show-uncovered', () async {
       final exitCode = await runner.run([
         'check',
         '--path',
@@ -88,36 +87,38 @@ void main() {
       );
     });
 
-    test('verify markdown output with --markdown and --failures-only',
-        () async {
-      final exitCode = await runner.run([
-        'check',
-        '--path',
-        'test/stubs/lcov_incomplete.info',
-        '--markdown',
-        '--failures-only',
-        '--min-coverage',
-        '90',
-      ]);
+    test(
+      'verify markdown output with --markdown and --failures-only',
+      () async {
+        final exitCode = await runner.run([
+          'check',
+          '--path',
+          'test/stubs/lcov_incomplete.info',
+          '--markdown',
+          '--failures-only',
+          '--min-coverage',
+          '90',
+        ]);
 
-      expect(exitCode, ExitCode.success.code);
+        expect(exitCode, ExitCode.success.code);
 
-      final captured = verify(() => console.write(captureAny())).captured;
-      final output = captured.join('\n');
+        final captured = verify(() => console.write(captureAny())).captured;
+        final output = captured.join('\n');
 
-      // lib/src/api/auth_api_impl.dart (87.5%) should be included as it's below 90%
-      expect(
-        output,
-        contains(
-          '| 🟡 | lib/src/api/auth_api_impl.dart | 16 | 14 | 87.5% |',
-        ),
-      );
-      // lib/src/datasources/auth_data_source.dart (100%) should be excluded
-      expect(
-        output,
-        isNot(contains('lib/src/datasources/auth_data_source.dart')),
-      );
-    });
+        // lib/src/api/auth_api_impl.dart (87.5%) should be included as it's below 90%
+        expect(
+          output,
+          contains(
+            '| 🟡 | lib/src/api/auth_api_impl.dart | 16 | 14 | 87.5% |',
+          ),
+        );
+        // lib/src/datasources/auth_data_source.dart (100%) should be excluded
+        expect(
+          output,
+          isNot(contains('lib/src/datasources/auth_data_source.dart')),
+        );
+      },
+    );
 
     test('verify markdown output with --markdown and --baseline', () async {
       final exitCode = await runner.run([
@@ -141,23 +142,25 @@ void main() {
       expect(output, contains('- **Delta:** -5.48%'));
     });
 
-    test('verify markdown output with --markdown and --file-min-coverage',
-        () async {
-      final exitCode = await runner.run([
-        'check',
-        '--path',
-        'test/stubs/lcov_incomplete.info',
-        '--markdown',
-        '--file-min-coverage',
-        '80',
-      ]);
+    test(
+      'verify markdown output with --markdown and --file-min-coverage',
+      () async {
+        final exitCode = await runner.run([
+          'check',
+          '--path',
+          'test/stubs/lcov_incomplete.info',
+          '--markdown',
+          '--file-min-coverage',
+          '80',
+        ]);
 
-      expect(exitCode, ExitCode.fail.code);
+        expect(exitCode, ExitCode.fail.code);
 
-      final captured = verify(() => console.write(captureAny())).captured;
-      final output = captured.join('\n');
+        final captured = verify(() => console.write(captureAny())).captured;
+        final output = captured.join('\n');
 
-      expect(output, contains('- **Minimum File Required:** 80.0%'));
-    });
+        expect(output, contains('- **Minimum File Required:** 80.0%'));
+      },
+    );
   });
 }
