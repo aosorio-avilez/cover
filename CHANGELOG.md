@@ -1,3 +1,7 @@
+## 0.10.1
+
+- **Chore**: Upgrade `cli_completion` (`^0.6.0`) and `dart_console` (`^5.1.2`) constraints to support the latest stable versions on `pub.dev`.
+
 ## 0.10.0
 
 - **Chore**: Migrate package and workspace to **Dart `^3.13.0`** and upgrade `analysis_options.yaml` to `very_good_analysis` `10.0.0`, adopting primary constructors, dot shorthands, and null-aware collection elements without breaking any public API signatures.
