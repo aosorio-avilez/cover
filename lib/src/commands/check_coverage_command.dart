@@ -51,7 +51,76 @@ const commandName = 'check';
 
 class CheckCoverageCommand extends Command<int> {
   CheckCoverageCommand(this.console, {CoverageService? service})
-      : _service = service ?? CoverageService();
+      : _service = service ?? CoverageService() {
+    argParser
+      ..addFlag(
+        jsonFlag,
+        abbr: 'j',
+        negatable: false,
+        help: jsonDescription,
+      )
+      ..addFlag(
+        markdownFlag,
+        abbr: 'k',
+        negatable: false,
+        help: markdownDescription,
+      )
+      ..addFlag(
+        githubAnnotationsArgumentName,
+        abbr: 'g',
+        negatable: false,
+        help: githubAnnotationsHelp,
+      )
+      ..addFlag(
+        displayFilesArgumentName,
+        abbr: 'd',
+        help: displayFilesHelp,
+        defaultsTo: defaultDisplayFiles,
+      )
+      ..addOption(
+        filePathArgumentName,
+        defaultsTo: defaultFilePath,
+        help: filePathHelp,
+        abbr: 'p',
+      )
+      ..addOption(
+        minCoverageArgumentName,
+        defaultsTo: '$defaultMinCoverage',
+        help: minCoverageHelp,
+        abbr: 'm',
+      )
+      ..addOption(
+        excludePathsArgumentName,
+        defaultsTo: defaultExcludePaths,
+        help: excludePathsHelp,
+        abbr: 'e',
+      )
+      ..addFlag(
+        excludeGeneratedArgumentName,
+        help: excludeGeneratedHelp,
+      )
+      ..addFlag(
+        showUncoveredArgumentName,
+        abbr: 'u',
+        help: showUncoveredHelp,
+      )
+      ..addOption(
+        baselineArgumentName,
+        abbr: 'b',
+        help: baselineHelp,
+      )
+      ..addFlag(
+        failuresOnlyArgumentName,
+        abbr: 'f',
+        help: failuresOnlyHelp,
+        negatable: false,
+      )
+      ..addOption(
+        fileMinCoverageArgumentName,
+        abbr: 'c',
+        help: fileMinCoverageHelp,
+      );
+  }
 
   final Console console;
   final CoverageService _service;
@@ -67,56 +136,37 @@ class CheckCoverageCommand extends Command<int> {
     final isJson = getJsonArgument();
 
     try {
-      final isMarkdown = getMarkdownArgument();
-      final filePath = getPathArgument();
       final minCoverage = getMinCoverageArgument();
-      final displayFiles = getDisplayFilesArgument();
       final excludePaths = getExcludePathsArgument();
       final excludeGenerated = getExcludeGeneratedArgument();
-      final showUncovered = getShowUncoveredArgument();
-      final baselinePath = getBaselineArgument();
-      final failuresOnly = getFailuresOnlyArgument();
+      final fileMinCoverage = getFileMinCoverageArgument();
 
       final result = await _service.checkCoverage(
-        filePath: filePath,
+        filePath: getPathArgument(),
         minCoverage: minCoverage,
         excludePaths: excludePaths,
         excludeGenerated: excludeGenerated,
-        baselinePath: baselinePath,
+        baselinePath: getBaselineArgument(),
       );
-
-      final githubAnnotations = getGitHubAnnotationsArgument();
-      final fileMinCoverage = getFileMinCoverageArgument();
 
       _displayResult(
         result,
         isJson: isJson,
-        isMarkdown: isMarkdown,
-        githubAnnotations: githubAnnotations,
+        isMarkdown: getMarkdownArgument(),
+        githubAnnotations: getGitHubAnnotationsArgument(),
         minCoverage: minCoverage,
         fileMinCoverage: fileMinCoverage,
         excludePaths: excludePaths,
         excludeGenerated: excludeGenerated,
-        displayFiles: displayFiles,
-        showUncovered: showUncovered,
-        failuresOnly: failuresOnly,
+        displayFiles: getDisplayFilesArgument(),
+        showUncovered: getShowUncoveredArgument(),
+        failuresOnly: getFailuresOnlyArgument(),
       );
 
-      final passedMinCoverage = result.coverage >= minCoverage;
-      final passedBaseline = result.baselineCoverage == null ||
-          result.coverage >= result.baselineCoverage!;
-
-      var passedFileMinCoverage = true;
-      if (fileMinCoverage != null) {
-        for (final record in result.files) {
-          if (record.coveragePercentage < fileMinCoverage) {
-            passedFileMinCoverage = false;
-            break;
-          }
-        }
-      }
-
-      return passedMinCoverage && passedBaseline && passedFileMinCoverage
+      return result.passesThresholds(
+        minCoverage: minCoverage,
+        fileMinCoverage: fileMinCoverage,
+      )
           ? ExitCode.success.code
           : ExitCode.fail.code;
       // ignore: avoid_catching_errors
@@ -177,8 +227,9 @@ class CheckCoverageCommand extends Command<int> {
       console.writeLine(jsonOutput);
     } else if (githubAnnotations) {
       for (final record in result.files) {
-        final annotations =
-            record.toGitHubAnnotations(minCoverage: fileMinCoverage ?? minCoverage);
+        final annotations = record.toGitHubAnnotations(
+          minCoverage: fileMinCoverage ?? minCoverage,
+        );
         for (final annotation in annotations) {
           console.writeLine(annotation);
         }
@@ -222,7 +273,9 @@ class CheckCoverageCommand extends Command<int> {
 
       if (fileMinCoverage != null) {
         console
-          ..writeLine('Minimum file coverage: $greenColor$fileMinCoverage%\x1B[0m')
+          ..writeLine(
+            'Minimum file coverage: $greenColor$fileMinCoverage%\x1B[0m',
+          )
           ..resetColorAttributes();
       }
 
@@ -366,8 +419,28 @@ class CheckCoverageCommand extends Command<int> {
     return table..borderColor = ConsoleColor.black;
   }
 
+  String? _getOption(String name) {
+    final local = argResults;
+    if (local != null && local.wasParsed(name)) {
+      return local[name] as String?;
+    }
+    return globalResults?[name] as String? ?? local?[name] as String?;
+  }
+
+  bool? _getFlag(String name) {
+    final local = argResults;
+    if (local != null && local.wasParsed(name)) {
+      return local[name] as bool?;
+    }
+    final global = globalResults;
+    if (global != null && global.wasParsed(name)) {
+      return global[name] as bool?;
+    }
+    return local?[name] as bool? ?? global?[name] as bool?;
+  }
+
   double getMinCoverageArgument() {
-    final minCoverageArg = globalResults?[minCoverageArgumentName] as String?;
+    final minCoverageArg = _getOption(minCoverageArgumentName);
 
     if (minCoverageArg == null || minCoverageArg.isEmpty) {
       return defaultMinCoverage;
@@ -390,18 +463,16 @@ class CheckCoverageCommand extends Command<int> {
   }
 
   String getPathArgument() {
-    return globalResults?[filePathArgumentName] as String? ?? defaultFilePath;
+    return _getOption(filePathArgumentName) ?? defaultFilePath;
   }
 
   bool getDisplayFilesArgument() {
-    return globalResults?[displayFilesArgumentName] as bool? ??
-        defaultDisplayFiles;
+    return _getFlag(displayFilesArgumentName) ?? defaultDisplayFiles;
   }
 
   List<String> getExcludePathsArgument() {
     final excludePathsString =
-        globalResults?[excludePathsArgumentName] as String? ??
-            defaultExcludePaths;
+        _getOption(excludePathsArgumentName) ?? defaultExcludePaths;
 
     if (excludePathsString.isEmpty) {
       return [];
@@ -411,40 +482,35 @@ class CheckCoverageCommand extends Command<int> {
   }
 
   bool getExcludeGeneratedArgument() {
-    return globalResults?[excludeGeneratedArgumentName] as bool? ??
-        defaultExcludeGenerated;
+    return _getFlag(excludeGeneratedArgumentName) ?? defaultExcludeGenerated;
   }
 
   bool getJsonArgument() {
-    return globalResults?[jsonFlag] as bool? ?? false;
+    return _getFlag(jsonFlag) ?? false;
   }
 
   bool getMarkdownArgument() {
-    return globalResults?[markdownFlag] as bool? ?? false;
+    return _getFlag(markdownFlag) ?? false;
   }
 
   bool getShowUncoveredArgument() {
-    return globalResults?[showUncoveredArgumentName] as bool? ??
-        defaultShowUncovered;
+    return _getFlag(showUncoveredArgumentName) ?? defaultShowUncovered;
   }
 
   bool getGitHubAnnotationsArgument() {
-    return globalResults?[githubAnnotationsArgumentName] as bool? ??
-        defaultGithubAnnotations;
+    return _getFlag(githubAnnotationsArgumentName) ?? defaultGithubAnnotations;
   }
 
   String? getBaselineArgument() {
-    return globalResults?[baselineArgumentName] as String?;
+    return _getOption(baselineArgumentName);
   }
 
   bool getFailuresOnlyArgument() {
-    return globalResults?[failuresOnlyArgumentName] as bool? ??
-        defaultFailuresOnly;
+    return _getFlag(failuresOnlyArgumentName) ?? defaultFailuresOnly;
   }
 
   double? getFileMinCoverageArgument() {
-    final fileMinCoverageArg =
-        globalResults?[fileMinCoverageArgumentName] as String?;
+    final fileMinCoverageArg = _getOption(fileMinCoverageArgumentName);
 
     if (fileMinCoverageArg == null || fileMinCoverageArg.isEmpty) {
       return null;

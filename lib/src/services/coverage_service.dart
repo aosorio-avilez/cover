@@ -35,13 +35,11 @@ class CoverageService {
     try {
       final pubspecFile =
           File(path.join(_currentDirectory.path, 'pubspec.yaml'));
-      if (pubspecFile.existsSync()) {
-        final content = pubspecFile.readAsStringSync();
-        final pubspec = Pubspec.parse(content);
-        _packageName = pubspec.name;
-      }
+      final content = await pubspecFile.readAsString();
+      final pubspec = Pubspec.parse(content);
+      _packageName = pubspec.name;
     } catch (_) {
-      // Fallback if pubspec.yaml can't be parsed
+      // Fallback if pubspec.yaml doesn't exist or can't be parsed
     }
     _packageName ??= 'unknown';
     return _packageName!;
@@ -420,10 +418,35 @@ class CoverageService {
       throw FormatException('Failed to parse coverage file: $e');
     }
 
+    final normalizedFiles = files.map(_normalizeRecordPath).toList();
+
     return _filterRecords(
-      files,
+      normalizedFiles,
       excludedPaths,
       excludeGenerated: excludeGenerated,
+    );
+  }
+
+  Record _normalizeRecordPath(Record record) {
+    final file = record.file;
+    if (file == null || file.isEmpty) return record;
+
+    var normalized = file;
+    if (path.isAbsolute(normalized)) {
+      final relative = path.relative(normalized, from: _currentDirectory.path);
+      if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+        normalized = relative;
+      }
+    }
+    normalized = normalized.replaceAll(r'\', '/');
+
+    if (normalized == file) return record;
+
+    return Record(
+      file: normalized,
+      functions: record.functions,
+      lines: record.lines,
+      branches: record.branches,
     );
   }
 
@@ -479,13 +502,7 @@ class CoverageService {
         ? filePath
         : path.join(_currentDirectory.path, filePath);
 
-    String resolvedPath;
-    try {
-      resolvedPath = await File(absolutePath).resolveSymbolicLinks();
-    } catch (_) {
-      resolvedPath = absolutePath;
-    }
-
+    final resolvedPath = await _resolveWithExistingAncestor(absolutePath);
     final canonicalPath = path.canonicalize(resolvedPath);
 
     _resolvedCurrentDirectoryPath ??= _currentDirectory.resolveSymbolicLinks();
@@ -506,5 +523,27 @@ class CoverageService {
     throw const FormatException(
       'File path must be within the current working directory.',
     );
+  }
+
+  Future<String> _resolveWithExistingAncestor(String absolutePath) async {
+    try {
+      return await File(absolutePath).resolveSymbolicLinks();
+    } catch (_) {
+      var current = path.dirname(absolutePath);
+      final trailingSegments = <String>[path.basename(absolutePath)];
+
+      while (current != path.dirname(current)) {
+        try {
+          final resolvedAncestor =
+              await Directory(current).resolveSymbolicLinks();
+          return path.joinAll([resolvedAncestor, ...trailingSegments.reversed]);
+        } catch (_) {
+          trailingSegments.add(path.basename(current));
+          current = path.dirname(current);
+        }
+      }
+
+      return absolutePath;
+    }
   }
 }

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
@@ -9,9 +8,9 @@ import 'package:cover/src/commands/check_coverage_command.dart';
 import 'package:cover/src/extensions/string_extension.dart';
 import 'package:cover/src/models/exit_code.dart';
 import 'package:cover/src/services/coverage_service.dart';
+import 'package:cover/src/version.dart';
 import 'package:dart_console/dart_console.dart';
 import 'package:lcov_parser/lcov_parser.dart';
-import 'package:pubspec_parse/pubspec_parse.dart';
 
 const executableName = 'cover';
 const description = 'The easy way to check code coverage';
@@ -125,7 +124,16 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
       final topLevelResults = parse(args);
       isJson = topLevelResults[jsonFlag] == true;
       final exitCode = await runCommand(topLevelResults);
-      if (exitCode == null && !topLevelResults.wasParsed('help')) {
+      if (exitCode == null) {
+        final isHelpOrCompletion = topLevelResults.wasParsed('help') ||
+            topLevelResults.command?.name == 'help' ||
+            topLevelResults.command?.name == 'completion' ||
+            (topLevelResults.command?.wasParsed('help') ?? false);
+
+        if (isHelpOrCompletion) {
+          return ExitCode.success.code;
+        }
+
         printError('Missing subcommand.', isJson: isJson);
         return ExitCode.usage.code;
       }
@@ -206,21 +214,5 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
     });
   }
 
-  Future<String> getVersion() async {
-    try {
-      final packageUri = Uri.parse('package:cover/');
-      final packagePath = await Isolate.resolvePackageUri(packageUri);
-      if (packagePath == null) return 'unknown';
-
-      final pubspecPath = packagePath.resolve('../pubspec.yaml');
-      final pubspecFile = File.fromUri(pubspecPath);
-      if (!pubspecFile.existsSync()) return 'unknown';
-
-      final fileContent = pubspecFile.readAsStringSync();
-      final pubspec = Pubspec.parse(fileContent);
-      return pubspec.version?.toString() ?? 'unknown';
-    } catch (_) {
-      return 'unknown';
-    }
-  }
+  Future<String> getVersion() async => packageVersion;
 }

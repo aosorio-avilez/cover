@@ -11,11 +11,11 @@
 - 📊 **Clear Reports**: Generates an elegant table with coverage summaries per file.
 - 🚀 **CI/CD Ready**: Returns explicit exit codes to fail pipelines if coverage is insufficient.
 - 🔍 **Missing Lines**: Shows exactly which line numbers are missing coverage with `--show-uncovered`.
-- 🧹 **Smart Filters**: Ignore generated files (`.g.dart`, `.freezed.dart`, etc.) with a single flag.
-- 🤖 **JSON Output**: Perfect for integration with other tools.
-- 🐙 **GitHub Actions**: Generate coverage annotations for CI/CD pipelines with `--github-annotations`.
+- 🧹 **Smart Filters**: Ignore generated files (`.g.dart`, `.freezed.dart`, etc.) with `--exclude-generated` or filter failing files with `--failures-only`.
+- 🤖 **Multiple Formats**: Output in Terminal Table, `--json`, `--markdown` (PR comments), or `--github-annotations`.
+- 📁 **Flexible Inputs**: Supports LCOV (`.info`), Dart VM coverage (`.json`), or entire directories with automatic multi-file merging.
 - 📉 **Regression Detection**: Compare current coverage against a baseline file using `--baseline`.
-- 🛡️ **Secure**: Protected against ANSI injection attacks and features robust error handling.
+- 🛡️ **Secure**: Protected against ANSI/Bidi injection attacks, path traversal, and features robust error handling.
 
 ## 📦 Installation
 
@@ -28,7 +28,7 @@ dart pub global activate cover
 Add it to your `pubspec.yaml`:
 ```yaml
 dev_dependencies:
-  cover: ^0.5.2
+  cover: ^0.9.1
 ```
 
 ## 🚀 CLI Usage
@@ -60,15 +60,19 @@ $ cover check --baseline coverage/lcov.base.info
 
 | Flag | Abbr | Description | Default |
 | :--- | :--- | :--- | :--- |
-| `--path` | `-p` | Path to the `lcov.info` file | `coverage/lcov.info` |
+| `--path` | `-p` | Path to `.info`, `.json`, or coverage directory | `coverage/lcov.info` |
 | `--min-coverage` | `-m` | Minimum required coverage percentage | `100.0` |
 | `--file-min-coverage` | `-c` | Enforce minimum coverage on individual files | `null` |
 | `--show-uncovered`| `-u` | Displays line numbers for missing coverage | `false` |
+| `--[no-]display-files`| `-d` | Print coverage files table | `true` |
+| `--failures-only`| `-f` | Show only files failing the coverage threshold | `false` |
 | `--exclude-generated`| | Ignores `.g.dart`, `.freezed.dart`, etc. | `false` |
 | `--excluded-paths`| `-e` | Comma-separated paths to exclude | `""` |
 | `--json` | `-j` | Output in JSON format | `false` |
+| `--markdown` | `-k` | Output in Markdown format | `false` |
 | `--github-annotations`| `-g` | Output GitHub Actions annotations | `false` |
-| `--baseline` | `-b` | Baseline LCOV file to compare with | `null` |
+| `--baseline` | `-b` | Baseline LCOV/JSON file to compare with | `null` |
+| `--version` | `-v` | Print the current package version | `false` |
 
 ## 🛠️ Programmatic Usage
 

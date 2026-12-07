@@ -1,125 +1,62 @@
----
-trigger: always_on
----
-
 # Cover CLI Blueprint & Developer Guide
 
-This document serves as the primary guide for AI agents and developers working on the `cover` codebase. It outlines the technology stack, architectural patterns, coding standards, and project structure for this Dart CLI code coverage tool.
+Primary guide for AI agents and developers working on `cover`, a pure Dart CLI code coverage tool used in production pipelines.
 
-## 1. Tech Stack
+## 1. Tech Stack & Environment
 
-- **Language:** Dart (^3.5.0)
-- **Version Management:** FVM (Flutter Version Management) - *MUST use `fvm dart` for all commands.*
-- **Monorepo Manager:** [Melos](https://melos.invertase.dev/) (to manage the CLI tool and its `example/` package).
-- **CLI Framework:** `package:args` and `package:args/command_runner.dart`
-- **CLI Completion:** `package:cli_completion`
-- **Console UI:** `package:dart_console`
-- **LCOV Parsing:** `package:lcov_parser`
-- **Pubspec Parsing:** `package:pubspec_parse`
-- **Linting:** `very_good_analysis`
-- **Testing:** `package:test`, `package:mocktail`
+- **Language:** Dart (`^3.6.0` on `0.9.x` patch line; `^3.13.0` starting on `0.10.0+`).
+- **SDK Management (FVM vs CI):** Local environments use **FVM** (`fvm dart ...`) when global `dart` is not in `PATH`; CI runs standard `dart` via `setup-dart`.
+- **Workspace:** Dart Workspaces (`pubspec.yaml` + `example/`) managed with `melos`.
+- **CLI & Core:** `package:args` (`CommandRunner<int>`), `package:cli_completion`, `package:dart_console`, `package:lcov_parser`, `package:pubspec_parse`, `package:path`, `package:yaml`.
+- **Quality & Testing:** `very_good_analysis`, `package:test`, `package:mocktail`.
 
 ## 2. Project Structure
 
-This project is a **Pure Dart CLI Tool** designed to be used as a global activation or a development dependency.
+- **`bin/cover.dart`**: Minimal entrypoint trampoline. Assigns `exitCode` cleanly instead of calling raw `exit()`.
+- **`lib/cover.dart`**: Public library exports (`CoverCommandRunner`, `CoverageResult`, `CoverageService`, and additive public models).
+- **`lib/src/commands/`**: Subcommands extending `Command<int>` (strictly CLI UX: option parsing, invoking services, formatting output).
+- **`lib/src/services/`**: Business logic, parsing, normalization, diffing, config loading, and export formatting.
+- **`lib/src/models/`**: Immutable data structures and strict `ExitCode` mappings (`0`, `1`, `64`, `69`, `70`, `72`).
+- **`lib/src/extensions/`**: Type extensions (`DoubleExtension`, `RecordExtension`, `StringExtension`).
+- **`lib/src/version.dart`**: Static `packageVersion` synchronized with `pubspec.yaml` for AOT/JIT reliability.
 
-### Top-Level Directories
+## 3. Architecture & Production Stability Contracts
 
-- **`bin/`**: Contains the executable entry point (`cover.dart`). This file should be as minimal as possible, delegating execution to the `CoverCommandRunner`.
-- **`lib/`**: Public API and exports (`cover.dart`). Contains only what is necessary if someone uses `cover` as a library dependency.
-- **`lib/src/`**: Internal implementation logic (Not exposed to library consumers).
-- **`test/`**: Comprehensive test suite including unit tests, IO mocks, security tests, and stubs for coverage `.info` data.
-- **`example/`**: Demonstrates how to use the tool programmatically or via CLI, including benchmark scripts.
+### Thin Command, Fat Service
+- Keep `Command.run()` under ~50 lines. Delegate all I/O, parsing, math, and transformations to `lib/src/services/`.
+- Register subcommand options on the subcommand's `argParser` as well as `CoverCommandRunner.argParser`, resolving `argResults` first with fallback to `globalResults` so both `cover check -m 80` and `cover -m 80 check` work seamlessly.
 
-### Source Structure (`lib/src/`)
+### Backward Compatibility & SemVer (Production Invariant)
+Multiple production apps and CI pipelines depend on `cover`. Never break existing contracts in Minor (`0.Y.0`) or Patch (`0.9.x`) releases:
+1. **Flags & Abbreviations:** Never rename, remove, or change defaults of existing flags (`-p`, `-m`, `-c`, `-u`, `--exclude-generated`, `-e`, `-j`, `-k`, `-g`, `-b`, `-f`, `-d`, `-v`). Never collide with existing short flags (e.g., `-v` is `--version`).
+2. **JSON Schema (`--json`):** Never rename or remove existing JSON keys on success or error payloads. New fields must be strictly additive/optional.
+3. **Exit Codes:** Preserve `0` (success/help), `1` (coverage threshold failed), `64` (usage/format error), `70` (internal error), `72` (missing file / OS file error).
+4. **Public API (`lib/cover.dart`):** Keep existing signatures compatible; new parameters must be optional with defaults. Reserve breaking model changes (such as replacing `lcov_parser`'s `Record`) for `v1.0.0`.
+5. **SDK Floor:** Raising `environment.sdk` requires at least a Minor bump (`0.Y.0`), never a Patch (`0.x.y`).
 
-Internal code is strictly organized by responsibility:
+### Security & Stream Hygiene
+- **ANSI / Bidi Sanitization:** Always `.sanitize()` file paths, external tool outputs, and exception messages before printing or writing SVG/Markdown/JSON.
+- **Path Traversal & Symlinks:** Confine file reads/writes to `_currentDirectory` by default (resolving symlinks across existing ancestor directories when target files do not exist yet), unless explicitly overridden by `--allow-external-paths`.
+- **ReDoS Prevention:** Escape all user-supplied path filters with `RegExp.escape()` before compiling patterns.
+- **Command Execution:** When invoking external tools (e.g., `git`), always pass an argument list to `Process.run` (never shell interpolation) and reject option-like refs starting with `-`.
+- **Stream Separation & Error Sanitization:** Route machine-readable output (`--json`) strictly to `stdout`; route errors and diagnostics to `stderr` (`writeErrorLine`). Never leak raw Dart stack traces unless `--verbose` is explicitly enabled.
 
-- **`commands/`**: Implementation of CLI subcommands (e.g., `check_coverage_command.dart`). Extends `Command`.
-- **`services/`**: Core logic and business rules (e.g., `CoverageService` for parsing and processing LCOV data).
-- **`models/`**: Data structures representing coverage results, configurations, and strict `ExitCode` mappings.
-- **`extensions/`**: Helper extensions on Dart types (e.g., `double_extension.dart`, `record_extension.dart`).
-- **`cover_command_runner.dart`**: The main entry point for command orchestration and global flag parsing.
+## 4. Testing Strategy (Two Layers)
 
-## 3. Architecture & Patterns
+1. **Command & Runner Unit Tests:** Mock `Console` (`test/mocks/console_mock.dart`) and `CoverageService` (`test/mocks/coverage_service_mock.dart`), or read immutable fixtures from `test/stubs/`. Never create persistent files in the workspace.
+2. **Service, Security & Process Tests:** Use `Directory.systemTemp.createTemp(...)` with `try/finally` cleanup for filesystem, symlink, and export tests. Verify `packageVersion == pubspec.version` in `test/version_test.dart`.
 
-### The "Thin Command, Fat Service" Pattern
-- The CLI uses the `CommandRunner` and `Command` classes from `package:args`.
-- **Commands are strictly for UX:** A class in `lib/src/commands/` should ONLY define arguments/flags, parse user input, and format the final console output.
-- **Services are for Logic:** File reading, parsing, math calculations, and data transformation MUST be delegated to classes in `services/`. 
+## 5. Development & Quality Gate Commands
 
-### Robust Error Handling & Sanitization
-- Custom exit codes are strictly mapped in `lib/src/models/exit_code.dart` (e.g., `ExitCode.success`, `ExitCode.usage`, `ExitCode.software`).
-- **Exception Leaking Prevention:** The tool must NEVER print a raw Dart stack trace to the user's terminal unless running in a specific `--verbose` or `--debug` mode. The `CoverCommandRunner` acts as a top-level boundary catching all exceptions, sanitizing the message, and returning a graceful `ExitCode.software`.
+Run locally with `fvm dart` (or `dart` in CI):
+- **Format Check:** `fvm dart format --output=none --set-exit-if-changed .`
+- **Analyze:** `fvm dart analyze .`
+- **Test & Coverage:** `fvm dart test -j 8 --test-randomize-ordering-seed random --coverage=coverage`
+- **Dogfooding Check (100%):** `fvm dart bin/cover.dart check --path coverage -u --min-coverage 100`
+- **AOT Verification:** `fvm dart compile exe bin/cover.dart -o /tmp/cover_aot && /tmp/cover_aot --version && rm /tmp/cover_aot`
 
-### Abstracted IO for Testing
-- File system operations and console outputs should be easily mockable. Rely on dependency injection (passing a mockable Console or FileSystem wrapper) to allow tests to run without writing/reading real files on disk. (See `test/mocks/io_mocks.dart` and `test/mocks/console_mock.dart`).
+## 6. Git, PR & Release Conventions
 
-## 4. Naming Conventions
-
-- **Files & Directories:** `snake_case` (e.g., `check_coverage_command.dart`).
-- **Classes:** `PascalCase` (e.g., `CoverageService`, `CoverageResult`).
-- **Variables & Functions:** `camelCase` (e.g., `minCoverage`, `parseLcovFile`).
-- **Constants:** `lowerCamelCase` or `SCREAMING_SNAKE_CASE` depending on context.
-- **Tests:** Must end with `_test.dart`.
-
-## 5. Development Commands
-
-This project uses Melos and FVM. Run these commands from the root:
-
-- **Get Dependencies:** `melos bootstrap` (or `melos bs`)
-- **Analyze Code:** `melos run analyze`
-- **Run Tests:** `melos run test`
-- **Run Coverage:** `melos run coverage`
-- **Check Coverage (Dogfooding):** `melos run check-coverage`
-- **Run CLI Locally:** `fvm dart bin/cover.dart <args>`
-
-## 6. Rules for Agents (CLI Golden Rules)
-
-1. **Thin Command `run()` Methods:** The `run()` method inside a Command should not exceed ~50 lines. Extract processing logic to a Service.
-2. **Never Leak Exceptions:** When modifying commands or the runner, wrap external operations in `try-catch` blocks. Output a localized, sanitized error message using `dart_console` and return an explicit `ExitCode`. Never let the app crash with a raw stack trace.
-3. **Test-Driven Mentality:** Any new parsing logic or command flag MUST include a test. Use the stubs in `test/stubs/` (e.g., `lcov_incomplete.info`) to test edge cases.
-4. **Mock IO Interactions:** When testing Commands, DO NOT create real files. Use `io_mocks.dart` and `console_mock.dart` to assert that the correct text was printed to the console and the right exit code was returned.
-5. **Platform Independence:** Pure Dart tools should avoid `dart:html` or strictly OS-dependent libraries unless checking for `Platform.isWindows` etc. is absolutely necessary.
-
-## 7. Git & PR Conventions
-
-### Commit Messages
-
-We follow [Conventional Commits](https://www.conventionalcommits.org/):
-- **`feat`**: New feature (e.g., a new command or flag).
-- **`fix`**: Bug fix.
-- **`docs`**: Documentation updates.
-- **`test`**: Adding or correcting tests.
-- **`chore`**: Maintenance tasks.
-
-**Example:** `feat(parser): support multiple lcov files merging`
-
-### Pull Requests
-
-- Use the provided template at `.github/pull_request_template.md`.
-- **Write for a non-technical audience:** Briefly describe the changes made and their impact on the CLI user experience.
-- Generate also the most accurate title for the PR.
-- The result must be in raw markdown format (wrapped in a ```markdown code block) and in English ready for copy and paste.
-- Ensure all tests pass and coverage is maintained.
-- Update `CHANGELOG.md` with a summary of the change.
-
-## 8. Release Preparation
-
-When preparing a release for the CLI:
-1. **Update CHANGELOG.md:** Document all changes since the last release, categorized properly.
-2. **Update Version:** Bump the version in `pubspec.yaml` matching Semantic Versioning (SemVer).
-3. **Run Analysis & Tests:** Ensure `melos run analyze` and `melos run test` are entirely green.
-
-## 9. Publish
-
-To publish to [pub.dev](https://pub.dev):
-
-1. **Dry Run:** Ensure the package structure is valid without publishing:
-   ```bash
-   fvm dart pub publish --dry-run
-   ```
-2. **Publish:**
-   ```bash
-   fvm dart pub publish
-   ```
+- **Conventional Commits:** `feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `chore`.
+- **Pull Requests:** Follow `.github/pull_request_template.md`, summarize user impact in plain English inside a raw `markdown` code block, maintain 100% test coverage, and update `CHANGELOG.md`.
+- **Release Gate:** Update `pubspec.yaml`, `lib/src/version.dart`, `CHANGELOG.md`, and `README.md`; pass the full quality gate and `fvm dart pub publish --dry-run`.

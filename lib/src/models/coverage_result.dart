@@ -13,6 +13,24 @@ class CoverageResult {
   final List<Record> files;
   final double? baselineCoverage;
 
+  bool passesThresholds({
+    required double minCoverage,
+    double? fileMinCoverage,
+  }) {
+    if (coverage < minCoverage) return false;
+    if (baselineCoverage != null && coverage < baselineCoverage!) {
+      return false;
+    }
+    if (fileMinCoverage != null) {
+      for (final file in files) {
+        if (file.coveragePercentage < fileMinCoverage) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   Map<String, dynamic> toJson({
     required double minCoverage,
     double? fileMinCoverage,
@@ -29,25 +47,16 @@ class CoverageResult {
         ? files.where((f) => f.coveragePercentage < threshold).toList()
         : files;
 
-    var passedFileMinCoverage = true;
-    if (fileMinCoverage != null) {
-      for (final file in files) {
-        if (file.coveragePercentage < fileMinCoverage) {
-          passedFileMinCoverage = false;
-          break;
-        }
-      }
-    }
-
     return {
       'coverage': coverage,
       'min_coverage': minCoverage,
       if (fileMinCoverage != null) 'file_min_coverage': fileMinCoverage,
       'baseline_coverage': baselineCoverage,
       'delta': delta,
-      'passed': coverage >= minCoverage &&
-          (baselineCoverage == null || coverage >= baselineCoverage!) &&
-          passedFileMinCoverage,
+      'passed': passesThresholds(
+        minCoverage: minCoverage,
+        fileMinCoverage: fileMinCoverage,
+      ),
       'timestamp': DateTime.now().toIso8601String(),
       'files_count': files.length,
       'exclude_generated': excludeGenerated,
