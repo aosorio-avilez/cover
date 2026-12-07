@@ -21,6 +21,8 @@
 
 ### Global Usage (Recommended)
 ```sh
+dart install cover
+# or
 dart pub global activate cover
 ```
 
@@ -28,7 +30,7 @@ dart pub global activate cover
 Add it to your `pubspec.yaml`:
 ```yaml
 dev_dependencies:
-  cover: ^0.9.1
+  cover: ^0.10.0
 ```
 
 ## 🚀 CLI Usage
@@ -54,9 +56,17 @@ $ cover check --github-annotations
 
 # Compare against a baseline (e.g. from main branch)
 $ cover check --baseline coverage/lcov.base.info
+# Generate a cover.yaml configuration file
+$ cover init
+
+# Check differential coverage for a Pull Request against origin/main
+$ cover check --diff origin/main --diff-min-coverage 90 --changed-only
+
+# Export merged Dart VM JSON coverage into a single LCOV file and SVG badge
+$ cover check --path coverage --output-lcov coverage/lcov.info --badge coverage/badge.svg
 ```
 
-### Available Flags
+### Available Commands & Flags
 
 | Flag | Abbr | Description | Default |
 | :--- | :--- | :--- | :--- |
@@ -72,6 +82,16 @@ $ cover check --baseline coverage/lcov.base.info
 | `--markdown` | `-k` | Output in Markdown format | `false` |
 | `--github-annotations`| `-g` | Output GitHub Actions annotations | `false` |
 | `--baseline` | `-b` | Baseline LCOV/JSON file to compare with | `null` |
+| `--config` | | Path to custom `cover.yaml` config file | Auto-detected |
+| `--diff` | | Git ref or `.diff`/`.patch` file for diff coverage | `null` |
+| `--diff-min-coverage` | | Minimum coverage required on `--diff` lines | `null` |
+| `--changed-only` | | Filter checks/reports to files changed in `--diff` | `false` |
+| `--output-lcov` | `-l` | Export merged/filtered coverage to LCOV `.info` | `null` |
+| `--report-file` | `-o` | Write Markdown (or JSON) report to a file | `null` |
+| `--badge` | | Generate an SVG coverage badge at path | `null` |
+| `--[no-]color` | | Enable/disable ANSI colors (respects `NO_COLOR`) | `true` |
+| `--verbose` | | Print diagnostic details to `stderr` | `false` |
+| `--allow-external-paths` | | Allow paths outside the current working directory | `false` |
 | `--version` | `-v` | Print the current package version | `false` |
 
 ## 🛠️ Programmatic Usage

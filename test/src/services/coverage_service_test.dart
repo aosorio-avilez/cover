@@ -21,7 +21,7 @@ void main() {
       'checkCoverage throws PathNotFoundException when file path is empty',
       () async {
         await expectLater(
-          () => service.checkCoverage(filePath: '', minCoverage: 100),
+          () => service.checkCoverage(filePath: ''),
           throwsA(isA<PathNotFoundException>()),
         );
       },
@@ -33,7 +33,6 @@ void main() {
         await expectLater(
           () => service.checkCoverage(
             filePath: 'test/stubs/non_coverage_directory/amber.png',
-            minCoverage: 100,
           ),
           throwsA(
             isA<FormatException>().having(
@@ -52,7 +51,6 @@ void main() {
         await expectLater(
           () => service.checkCoverage(
             filePath: 'test/stubs/lcov_empty.info',
-            minCoverage: 100,
           ),
           throwsA(
             isA<FormatException>().having(
@@ -71,7 +69,6 @@ void main() {
         await expectLater(
           () => service.checkCoverage(
             filePath: 'test/stubs/non_existent.info',
-            minCoverage: 100,
           ),
           throwsA(isA<PathNotFoundException>()),
         );
@@ -83,7 +80,6 @@ void main() {
       () async {
         final result = await service.checkCoverage(
           filePath: 'test/stubs/lcov_complete.info',
-          minCoverage: 100,
         );
 
         expect(result, isA<CoverageResult>());
@@ -95,7 +91,6 @@ void main() {
     test('checkCoverage filters excluded paths', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/lcov_uncovered.info',
-        minCoverage: 100,
         excludePaths: ['/datasources'],
       );
 
@@ -106,7 +101,6 @@ void main() {
     test('checkCoverage ignores empty strings in excludedPaths', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/lcov_complete.info',
-        minCoverage: 100,
         excludePaths: [''],
       );
 
@@ -140,27 +134,28 @@ void main() {
       ); // (2+1+1+1) / (2+2+2+2) * 100 = 5/8 * 100 = 62.5
     });
 
-    test('checkCoverage handles both excluded paths and generated files',
-        () async {
-      final result = await service.checkCoverage(
-        filePath: 'test/stubs/lcov_with_generated.info',
-        minCoverage: 0,
-        excludePaths: ['models/user.dart'],
-        excludeGenerated: true,
-      );
+    test(
+      'checkCoverage handles both excluded paths and generated files',
+      () async {
+        final result = await service.checkCoverage(
+          filePath: 'test/stubs/lcov_with_generated.info',
+          minCoverage: 0,
+          excludePaths: ['models/user.dart'],
+          excludeGenerated: true,
+        );
 
-      // models/user.dart excluded by path
-      // models/user.g.dart excluded by generated
-      // models/user.freezed.dart excluded by generated
-      // services/api_service.mocks.dart excluded by generated
-      expect(result.files, isEmpty);
-      expect(result.coverage, 0.0);
-    });
+        // models/user.dart excluded by path
+        // models/user.g.dart excluded by generated
+        // models/user.freezed.dart excluded by generated
+        // services/api_service.mocks.dart excluded by generated
+        expect(result.files, isEmpty);
+        expect(result.coverage, 0.0);
+      },
+    );
 
     test('checkCoverage handles duplicate excluded paths correctly', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/lcov_uncovered.info',
-        minCoverage: 100,
         excludePaths: ['/datasources', '/datasources'],
       );
 
@@ -233,7 +228,6 @@ void main() {
     test('checkCoverage works with a single VM JSON coverage file', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/vm_coverage_complete.json',
-        minCoverage: 100,
       );
 
       expect(result.coverage, 100.0);
@@ -241,17 +235,19 @@ void main() {
       expect(result.files.first.file, 'lib/src/services/coverage_service.dart');
     });
 
-    test('checkCoverage parses incomplete VM JSON coverage file correctly',
-        () async {
-      final result = await service.checkCoverage(
-        filePath: 'test/stubs/vm_coverage_incomplete.json',
-        minCoverage: 0,
-      );
+    test(
+      'checkCoverage parses incomplete VM JSON coverage file correctly',
+      () async {
+        final result = await service.checkCoverage(
+          filePath: 'test/stubs/vm_coverage_incomplete.json',
+          minCoverage: 0,
+        );
 
-      // 2 hits, 3 lines -> 66.67%
-      expect(result.coverage, 66.67);
-      expect(result.files.first.uncoveredLines, [20]);
-    });
+        // 2 hits, 3 lines -> 66.67%
+        expect(result.coverage, 66.67);
+        expect(result.files.first.uncoveredLines, [20]);
+      },
+    );
 
     test('checkCoverage ignores external package dependencies', () async {
       final result = await service.checkCoverage(
@@ -265,56 +261,55 @@ void main() {
     });
 
     test(
-        'checkCoverage handles directories containing JSON files and merges them',
-        () async {
-      final result = await service.checkCoverage(
-        filePath: 'test/stubs/vm_coverage_directory',
-        minCoverage: 0,
-      );
+      'checkCoverage handles directories containing JSON files and merges them',
+      () async {
+        final result = await service.checkCoverage(
+          filePath: 'test/stubs/vm_coverage_directory',
+          minCoverage: 0,
+        );
 
-      // test_a.json: line 10 (1 hit), line 20 (0 hits)
-      // test_b.json: line 20 (1 hit), line 30 (1 hit)
-      // Merged lines: 10 (1 hit), 20 (1 hit), 30 (1 hit)
-      // Merged coverage: 100%
-      expect(result.coverage, 100.0);
-      expect(result.files.length, 1);
-      expect(result.files.first.lines?.found, 3);
-      expect(result.files.first.lines?.hit, 3);
-    });
+        // test_a.json: line 10 (1 hit), line 20 (0 hits)
+        // test_b.json: line 20 (1 hit), line 30 (1 hit)
+        // Merged lines: 10 (1 hit), 20 (1 hit), 30 (1 hit)
+        // Merged coverage: 100%
+        expect(result.coverage, 100.0);
+        expect(result.files.length, 1);
+        expect(result.files.first.lines?.found, 3);
+        expect(result.files.first.lines?.hit, 3);
+      },
+    );
 
     test('checkCoverage throws FormatException on empty JSON file', () async {
       await expectLater(
         () => service.checkCoverage(
           filePath: 'test/stubs/vm_coverage_empty.json',
-          minCoverage: 100,
         ),
         throwsA(isA<FormatException>()),
       );
     });
 
-    test('checkCoverage throws FormatException on malformed JSON file',
-        () async {
-      final tempFile = File('test/stubs/vm_coverage_temp_malformed.json');
-      await tempFile.writeAsString('NOT_VALID_JSON_AT_ALL!!!');
-
-      try {
-        await expectLater(
-          () => service.checkCoverage(
-            filePath: tempFile.path,
-            minCoverage: 100,
-          ),
-          throwsA(isA<FormatException>()),
-        );
-      } finally {
-        if (tempFile.existsSync()) {
-          await tempFile.delete();
-        }
-      }
-    });
-
     test(
-        'checkCoverage resolves file:// URIs, absolute and relative paths in VM JSON',
-        () async {
+      'checkCoverage throws FormatException on malformed JSON file',
+      () async {
+        final tempFile = File('test/stubs/vm_coverage_temp_malformed.json');
+        await tempFile.writeAsString('NOT_VALID_JSON_AT_ALL!!!');
+
+        try {
+          await expectLater(
+            () => service.checkCoverage(
+              filePath: tempFile.path,
+            ),
+            throwsA(isA<FormatException>()),
+          );
+        } finally {
+          if (tempFile.existsSync()) {
+            await tempFile.delete();
+          }
+        }
+      },
+    );
+
+    test('checkCoverage resolves file:// URIs, absolute and relative paths in VM JSON', () async {
       final tempFile = File('test/stubs/vm_coverage_temp_paths.json');
       final currentDirPath = Directory.current.path;
       final fileUri = Uri.file(
@@ -325,7 +320,8 @@ void main() {
       ).toString();
       const relativePath = 'lib/src/cover_command_runner.dart';
 
-      final jsonContent = '''
+      final jsonContent =
+          '''
 {
   "type": "CodeCoverage",
   "coverage": [
@@ -360,9 +356,7 @@ void main() {
       }
     });
 
-    test(
-        'checkCoverage handles directories containing LCOV info files and merges them',
-        () async {
+    test('checkCoverage handles directories containing LCOV info files and merges them', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/info_coverage_directory',
         minCoverage: 0,
@@ -375,9 +369,7 @@ void main() {
       expect(result.files.first.lines?.hit, 3);
     });
 
-    test(
-        'checkCoverage throws FormatException when directory contains no coverage files',
-        () async {
+    test('checkCoverage throws FormatException when directory contains no coverage files', () async {
       await expectLater(
         () => service.checkCoverage(
           filePath: 'test/stubs/non_coverage_directory',
@@ -387,9 +379,7 @@ void main() {
       );
     });
 
-    test(
-        'checkCoverage falls back to directory when lcov.info path is not found but directory exists',
-        () async {
+    test('checkCoverage falls back to directory when lcov.info path is not found but directory exists', () async {
       final result = await service.checkCoverage(
         filePath: 'test/stubs/vm_coverage_directory/lcov.info',
         minCoverage: 0,
@@ -401,18 +391,20 @@ void main() {
       expect(result.files.first.lines?.hit, 3);
     });
 
-    test('checkCoverage automatically excludes files in test/ directory',
-        () async {
-      final tempFile = File('test/stubs/vm_coverage_temp_test_excl.json');
-      final testFileUri = Uri.file(
-        path.join(
-          Directory.current.path,
-          'test/src/services/coverage_service_test.dart',
-        ),
-      ).toString();
-      const libFileRelative = 'lib/src/services/coverage_service.dart';
+    test(
+      'checkCoverage automatically excludes files in test/ directory',
+      () async {
+        final tempFile = File('test/stubs/vm_coverage_temp_test_excl.json');
+        final testFileUri = Uri.file(
+          path.join(
+            Directory.current.path,
+            'test/src/services/coverage_service_test.dart',
+          ),
+        ).toString();
+        const libFileRelative = 'lib/src/services/coverage_service.dart';
 
-      final jsonContent = '''
+        final jsonContent =
+            '''
 {
   "type": "CodeCoverage",
   "coverage": [
@@ -428,25 +420,26 @@ void main() {
 }
 ''';
 
-      await tempFile.writeAsString(jsonContent);
+        await tempFile.writeAsString(jsonContent);
 
-      try {
-        final result = await service.checkCoverage(
-          filePath: tempFile.path,
-          minCoverage: 0,
-        );
+        try {
+          final result = await service.checkCoverage(
+            filePath: tempFile.path,
+            minCoverage: 0,
+          );
 
-        // The test file must be filtered out, only leaving the lib file.
-        expect(result.files.length, 1);
-        expect(
-          result.files.first.file,
-          'lib/src/services/coverage_service.dart',
-        );
-      } finally {
-        if (tempFile.existsSync()) {
-          await tempFile.delete();
+          // The test file must be filtered out, only leaving the lib file.
+          expect(result.files.length, 1);
+          expect(
+            result.files.first.file,
+            'lib/src/services/coverage_service.dart',
+          );
+        } finally {
+          if (tempFile.existsSync()) {
+            await tempFile.delete();
+          }
         }
-      }
-    });
+      },
+    );
   });
 }

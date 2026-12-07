@@ -37,20 +37,20 @@ void main() {
       );
     });
 
-    test('returns redColor if coverage is significantly below custom threshold',
-        () {
-      const coverage = 50.0;
-      expect(
-        coverage.getCoverageColorAnsi(minCoverage: 80),
-        redColor,
-      );
-    });
+    test(
+      'returns redColor if coverage is significantly below custom threshold',
+      () {
+        const coverage = 50.0;
+        expect(
+          coverage.getCoverageColorAnsi(minCoverage: 80),
+          redColor,
+        );
+      },
+    );
   });
 
   group('getCoverageEmoji', () {
-    test(
-        'returns 🟢 for 100% coverage and 🔴 for 50% coverage with 100% threshold',
-        () {
+    test('returns 🟢 for 100% coverage and 🔴 for 50% coverage with 100% threshold', () {
       expect(100.0.getCoverageEmoji(), '🟢');
       expect(50.0.getCoverageEmoji(), '🔴');
     });
@@ -70,10 +70,11 @@ void main() {
     });
 
     test(
-        'returns 5 yellow squares and 5 white squares for 55% with 60% threshold',
-        () {
-      // 55% coverage against 60% threshold is yellow (55 >= 60*0.8=48)
-      expect(55.0.getProgressBar(minCoverage: 60), '🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜');
-    });
+      'returns 5 yellow squares and 5 white squares for 55% with 60% threshold',
+      () {
+        // 55% coverage against 60% threshold is yellow (55 >= 60*0.8=48)
+        expect(55.0.getProgressBar(minCoverage: 60), '🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜');
+      },
+    );
   });
 }

@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:cover/src/extensions/record_extension.dart';
 import 'package:cover/src/models/coverage_result.dart';
+import 'package:cover/src/models/diff_coverage_result.dart';
+import 'package:cover/src/services/git_diff_service.dart';
+import 'package:cover/src/services/lcov_export_service.dart';
 import 'package:lcov_parser/lcov_parser.dart';
 // Lines and LcovLinesDetails are part of the effective public API
 // of lcov_parser (they are field types of the exported Record class)
@@ -14,8 +17,12 @@ import 'package:path/path.dart' as path;
 import 'package:pubspec_parse/pubspec_parse.dart';
 
 class CoverageService {
-  CoverageService({Directory? currentDirectory})
-      : _currentDirectory = currentDirectory ?? Directory.current;
+  CoverageService({
+    Directory? currentDirectory,
+    this._gitDiffService,
+    LcovExportService? lcovExportService,
+  }) : _currentDirectory = currentDirectory ?? Directory.current,
+       _lcovExportService = lcovExportService ?? const LcovExportService();
 
   static const _generatedPattern =
       r'\.(g|freezed|mocks|template|reflectable|config|pigeon|gr|pb|graphql|mapper)\.dart$';
@@ -26,6 +33,8 @@ class CoverageService {
   );
 
   final Directory _currentDirectory;
+  final GitDiffService? _gitDiffService;
+  final LcovExportService _lcovExportService;
   Future<String>? _resolvedCurrentDirectoryPath;
   String? _packageName;
 
@@ -33,12 +42,13 @@ class CoverageService {
     if (_packageName != null) return _packageName!;
 
     try {
-      final pubspecFile =
-          File(path.join(_currentDirectory.path, 'pubspec.yaml'));
+      final pubspecFile = File(
+        path.join(_currentDirectory.path, 'pubspec.yaml'),
+      );
       final content = await pubspecFile.readAsString();
       final pubspec = Pubspec.parse(content);
       _packageName = pubspec.name;
-    } catch (_) {
+    } on Object catch (_) {
       // Fallback if pubspec.yaml doesn't exist or can't be parsed
     }
     _packageName ??= 'unknown';
@@ -47,16 +57,43 @@ class CoverageService {
 
   Future<CoverageResult> checkCoverage({
     required String filePath,
-    required double minCoverage,
+    double minCoverage = 100.0,
     List<String> excludePaths = const [],
     bool excludeGenerated = false,
     String? baselinePath,
+    bool allowExternalPaths = false,
+    String? diffTarget,
+    bool changedOnly = false,
+    String? outputLcovPath,
   }) async {
-    final files = await _getCoverageData(
+    var files = await _getCoverageData(
       filePath: filePath,
       excludePaths: excludePaths,
       excludeGenerated: excludeGenerated,
+      allowExternalPaths: allowExternalPaths,
     );
+
+    DiffCoverageResult? diffResult;
+    if (diffTarget != null && diffTarget.isNotEmpty) {
+      final diffService =
+          _gitDiffService ??
+          GitDiffService(currentDirectory: _currentDirectory);
+      final changedLines = await diffService.getChangedLines(diffTarget);
+      if (changedOnly) {
+        files = files
+            .where((f) => f.file != null && changedLines.containsKey(f.file))
+            .toList();
+      }
+      diffResult = diffService.evaluateDiffCoverage(files, changedLines);
+    }
+
+    if (outputLcovPath != null && outputLcovPath.isNotEmpty) {
+      final resolvedOutput = await resolveSafePath(
+        outputLcovPath,
+        allowExternalPaths: allowExternalPaths,
+      );
+      await _lcovExportService.writeLcovFile(resolvedOutput, files);
+    }
 
     final currentCoverage = files.getCodeCoverageResult();
 
@@ -66,6 +103,7 @@ class CoverageService {
         filePath: baselinePath,
         excludePaths: excludePaths,
         excludeGenerated: excludeGenerated,
+        allowExternalPaths: allowExternalPaths,
       );
       baselineCoverage = baselineFiles.getCodeCoverageResult();
     }
@@ -74,13 +112,34 @@ class CoverageService {
       coverage: currentCoverage,
       files: files,
       baselineCoverage: baselineCoverage,
+      diffResult: diffResult,
     );
+  }
+
+  Future<String> resolveSafePath(
+    String targetPath, {
+    bool allowExternalPaths = false,
+  }) async {
+    if (targetPath.isEmpty) {
+      throw const PathNotFoundException(
+        '',
+        OSError('File path cannot be empty', 2),
+      );
+    }
+    if (allowExternalPaths) {
+      final abs = path.isAbsolute(targetPath)
+          ? targetPath
+          : path.join(_currentDirectory.path, targetPath);
+      return path.canonicalize(await _resolveWithExistingAncestor(abs));
+    }
+    return _validatePath(targetPath);
   }
 
   Future<List<Record>> _getCoverageData({
     required String filePath,
     required List<String> excludePaths,
     required bool excludeGenerated,
+    bool allowExternalPaths = false,
   }) async {
     if (filePath.isEmpty) {
       throw const PathNotFoundException(
@@ -104,10 +163,13 @@ class CoverageService {
       }
     }
 
-    final resolvedPath = await _validatePath(targetPath);
+    final resolvedPath = await resolveSafePath(
+      targetPath,
+      allowExternalPaths: allowExternalPaths,
+    );
     final stat = await FileStat.stat(resolvedPath);
 
-    if (stat.type == FileSystemEntityType.notFound) {
+    if (stat.type == .notFound) {
       throw PathNotFoundException(
         resolvedPath,
         const OSError('Path not found', 2),
@@ -116,7 +178,7 @@ class CoverageService {
 
     List<Record> files;
 
-    if (stat.type == FileSystemEntityType.directory) {
+    if (stat.type == .directory) {
       files = await _parseDirectory(
         Directory(resolvedPath),
         excludePaths,
@@ -171,8 +233,9 @@ class CoverageService {
       throw FormatException('Failed to parse coverage file: $e');
     }
 
-    final files =
-        mergedHits.entries.map((e) => _createRecord(e.key, e.value)).toList();
+    final files = mergedHits.entries
+        .map((e) => _createRecord(e.key, e.value))
+        .toList();
 
     return _filterRecords(
       files,
@@ -187,8 +250,10 @@ class CoverageService {
     bool excludeGenerated = false,
   }) async {
     final filesList = <File>[];
-    await for (final entity
-        in directory.list(recursive: true, followLinks: false)) {
+    await for (final entity in directory.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (entity is File) {
         filesList.add(entity);
       }
@@ -204,7 +269,7 @@ class CoverageService {
       for (final jsonFile in jsonFiles) {
         try {
           await _parseJsonCoverageFile(jsonFile, packageName, mergedHits);
-        } catch (_) {
+        } on Object catch (_) {
           // Ignore malformed JSON files during directory scan
         }
       }
@@ -237,7 +302,7 @@ class CoverageService {
           if (records.isNotEmpty) {
             recordsLists.add(records);
           }
-        } catch (_) {
+        } on Object catch (_) {
           // Ignore malformed info files during directory scan
         }
       }
@@ -510,7 +575,7 @@ class CoverageService {
     String currentResolvedPath;
     try {
       currentResolvedPath = await _resolvedCurrentDirectoryPath!;
-    } catch (_) {
+    } on Object catch (_) {
       currentResolvedPath = _currentDirectory.path;
     }
     final currentPath = path.canonicalize(currentResolvedPath);
@@ -528,16 +593,16 @@ class CoverageService {
   Future<String> _resolveWithExistingAncestor(String absolutePath) async {
     try {
       return await File(absolutePath).resolveSymbolicLinks();
-    } catch (_) {
+    } on Object catch (_) {
       var current = path.dirname(absolutePath);
       final trailingSegments = <String>[path.basename(absolutePath)];
 
       while (current != path.dirname(current)) {
         try {
-          final resolvedAncestor =
-              await Directory(current).resolveSymbolicLinks();
+          final resolvedAncestor = await Directory(current)
+              .resolveSymbolicLinks();
           return path.joinAll([resolvedAncestor, ...trailingSegments.reversed]);
-        } catch (_) {
+        } on Object catch (_) {
           trailingSegments.add(path.basename(current));
           current = path.dirname(current);
         }

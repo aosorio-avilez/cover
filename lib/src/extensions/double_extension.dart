@@ -1,10 +1,12 @@
 import 'package:dart_console/dart_console.dart';
 
-final greenColor = ConsoleColor.brightGreen.ansiSetForegroundColorSequence;
-final yellowColor = ConsoleColor.brightYellow.ansiSetForegroundColorSequence;
-final redColor = ConsoleColor.brightRed.ansiSetForegroundColorSequence;
+final String greenColor =
+    ConsoleColor.brightGreen.ansiSetForegroundColorSequence;
+final String yellowColor =
+    ConsoleColor.brightYellow.ansiSetForegroundColorSequence;
+final String redColor = ConsoleColor.brightRed.ansiSetForegroundColorSequence;
 
-final green100 = '${greenColor}100.0%';
+final String green100 = '${greenColor}100.0%';
 
 extension DoubleExtension on double {
   double roundToDoubleWithPrecision(int fractionDigits) {
@@ -15,7 +17,11 @@ extension DoubleExtension on double {
     return (this * mod).roundToDouble() / mod;
   }
 
-  String getCoverageColorAnsi({double minCoverage = 100.0}) {
+  String getCoverageColorAnsi({
+    double minCoverage = 100.0,
+    bool useColor = true,
+  }) {
+    if (!useColor) return '';
     if (this >= minCoverage) {
       return greenColor;
     }

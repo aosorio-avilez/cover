@@ -34,9 +34,7 @@ void main() {
   });
 
   group('CheckCoverageCommand JSON errors', () {
-    test(
-        'should return JSON error when --json is provided and --min-coverage is invalid',
-        () async {
+    test('should return JSON error when --json is provided and --min-coverage is invalid', () async {
       final exitCode = await runner.run([
         'check',
         '--json',
@@ -46,8 +44,8 @@ void main() {
 
       expect(exitCode, ExitCode.usage.code);
 
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final output = captured.first as String;
 
       final decoded = jsonDecode(output) as Map<String, dynamic>;
@@ -57,17 +55,15 @@ void main() {
   });
 
   group('CoverCommandRunner JSON errors', () {
-    test(
-        'should return JSON error when top-level --json is provided and command is missing',
-        () async {
+    test('should return JSON error when top-level --json is provided and command is missing', () async {
       final exitCode = await runner.run([
         '--json',
       ]);
 
       expect(exitCode, ExitCode.usage.code);
 
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final output = captured.first as String;
 
       final decoded = jsonDecode(output) as Map<String, dynamic>;
@@ -75,30 +71,30 @@ void main() {
       expect(decoded['exit_code'], 64);
     });
 
-    test('should return JSON error when -j is provided and command is invalid',
-        () async {
-      final exitCode = await runner.run([
-        '-j',
-        'invalid_command',
-      ]);
-
-      expect(exitCode, ExitCode.usage.code);
-
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
-      final output = captured.first as String;
-
-      final decoded = jsonDecode(output) as Map<String, dynamic>;
-      expect(
-        decoded['error'],
-        contains('Could not find a command named "invalid_command"'),
-      );
-      expect(decoded['exit_code'], 64);
-    });
-
     test(
-        'should return JSON error when an unexpected error occurs and --json is provided',
-        () async {
+      'should return JSON error when -j is provided and command is invalid',
+      () async {
+        final exitCode = await runner.run([
+          '-j',
+          'invalid_command',
+        ]);
+
+        expect(exitCode, ExitCode.usage.code);
+
+        final captured = verify(() => console.writeLine(captureAny(), any()))
+            .captured;
+        final output = captured.first as String;
+
+        final decoded = jsonDecode(output) as Map<String, dynamic>;
+        expect(
+          decoded['error'],
+          contains('Could not find a command named "invalid_command"'),
+        );
+        expect(decoded['exit_code'], 64);
+      },
+    );
+
+    test('should return JSON error when an unexpected error occurs and --json is provided', () async {
       final service = CoverageServiceMock();
       final runner = CoverCommandRunner(console: console, service: service);
 
@@ -118,8 +114,8 @@ void main() {
 
       expect(exitCode, ExitCode.software.code);
 
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final output = captured.first as String;
 
       final decoded = jsonDecode(output) as Map<String, dynamic>;
@@ -128,9 +124,7 @@ void main() {
       expect(decoded['status'], 'software');
     });
 
-    test(
-        'should return JSON error when a truly unexpected error occurs and --json is provided',
-        () async {
+    test('should return JSON error when a truly unexpected error occurs and --json is provided', () async {
       final runner = _CrashingCoverCommandRunner(console: console);
 
       final exitCode = await runner.run([
@@ -149,9 +143,7 @@ void main() {
       expect(decoded['status'], 'software');
     });
 
-    test(
-        'should return error line when a truly unexpected error occurs and --json is NOT provided',
-        () async {
+    test('should return error line when a truly unexpected error occurs and --json is NOT provided', () async {
       final runner = _CrashingCoverCommandRunner(console: console);
 
       final exitCode = await runner.run([]);

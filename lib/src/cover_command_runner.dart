@@ -5,8 +5,11 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:cli_completion/cli_completion.dart';
 import 'package:cover/src/commands/check_coverage_command.dart';
+import 'package:cover/src/commands/init_command.dart';
 import 'package:cover/src/extensions/string_extension.dart';
 import 'package:cover/src/models/exit_code.dart';
+import 'package:cover/src/services/badge_service.dart';
+import 'package:cover/src/services/config_service.dart';
 import 'package:cover/src/services/coverage_service.dart';
 import 'package:cover/src/version.dart';
 import 'package:dart_console/dart_console.dart';
@@ -32,10 +35,21 @@ const fileMinCoverageHelp =
     'Enforce a minimum coverage percentage for individual files.';
 
 class CoverCommandRunner extends CompletionCommandRunner<int> {
-  CoverCommandRunner({Console? console, CoverageService? service})
-      : _console = console ?? Console(),
-        super(executableName, description) {
-    final coverageService = service ?? CoverageService();
+  CoverCommandRunner({
+    Console? console,
+    CoverageService? service,
+    ConfigService? configService,
+    BadgeService? badgeService,
+    Map<String, String>? environment,
+    Directory? currentDirectory,
+  }) : _console = console ?? Console(),
+       super(executableName, description) {
+    final coverageService =
+        service ?? CoverageService(currentDirectory: currentDirectory);
+    final resolvedConfigService =
+        configService ?? ConfigService(currentDirectory: currentDirectory);
+    final resolvedBadgeService = badgeService ?? const BadgeService();
+
     argParser
       ..addFlag(
         versionFlag,
@@ -109,9 +123,64 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
         fileMinCoverageArgumentName,
         abbr: 'c',
         help: fileMinCoverageHelp,
+      )
+      ..addOption(
+        configArgumentName,
+        help: configHelp,
+      )
+      ..addOption(
+        diffArgumentName,
+        help: diffHelp,
+      )
+      ..addOption(
+        diffMinCoverageArgumentName,
+        help: diffMinCoverageHelp,
+      )
+      ..addFlag(
+        changedOnlyArgumentName,
+        negatable: false,
+        help: changedOnlyHelp,
+      )
+      ..addOption(
+        outputLcovArgumentName,
+        abbr: 'l',
+        help: outputLcovHelp,
+      )
+      ..addOption(
+        reportFileArgumentName,
+        abbr: 'o',
+        help: reportFileHelp,
+      )
+      ..addOption(
+        badgeArgumentName,
+        help: badgeHelp,
+      )
+      ..addFlag(
+        colorArgumentName,
+        defaultsTo: true,
+        help: colorHelp,
+      )
+      ..addFlag(
+        verboseArgumentName,
+        negatable: false,
+        help: verboseHelp,
+      )
+      ..addFlag(
+        allowExternalPathsArgumentName,
+        negatable: false,
+        help: allowExternalPathsHelp,
       );
 
-    addCommand(CheckCoverageCommand(_console, service: coverageService));
+    addCommand(
+      CheckCoverageCommand(
+        _console,
+        service: coverageService,
+        configService: resolvedConfigService,
+        badgeService: resolvedBadgeService,
+        environment: environment,
+      ),
+    );
+    addCommand(InitCommand(_console, currentDirectory: currentDirectory));
   }
 
   final Console _console;
@@ -119,13 +188,15 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
   @override
   Future<int?> run(Iterable<String> args) async {
     var isJson = args.contains('--$jsonFlag') || args.contains('-j');
+    final isVerbose = args.contains('--$verboseArgumentName');
 
     try {
       final topLevelResults = parse(args);
-      isJson = topLevelResults[jsonFlag] == true;
+      isJson = topLevelResults.flag(jsonFlag);
       final exitCode = await runCommand(topLevelResults);
       if (exitCode == null) {
-        final isHelpOrCompletion = topLevelResults.wasParsed('help') ||
+        final isHelpOrCompletion =
+            topLevelResults.wasParsed('help') ||
             topLevelResults.command?.name == 'help' ||
             topLevelResults.command?.name == 'completion' ||
             (topLevelResults.command?.wasParsed('help') ?? false);
@@ -145,35 +216,38 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
       printError(e.message, isJson: isJson);
       return ExitCode.usage.code;
     } on PathNotFoundException catch (e) {
-      final pathSuffix =
-          (e.path != null && e.path!.isNotEmpty) ? ': ${e.path}' : '';
+      final pathSuffix = (e.path != null && e.path!.isNotEmpty)
+          ? ': ${e.path}'
+          : '';
       printError(
         '${e.osError?.message ?? e.message}$pathSuffix',
         isJson: isJson,
-        code: ExitCode.osFile,
+        code: .osFile,
       );
       return ExitCode.osFile.code;
     } on FileSystemException catch (e) {
       printError(
         e.message,
         isJson: isJson,
-        code: ExitCode.osFile,
+        code: .osFile,
       );
       return ExitCode.osFile.code;
     } on FileMustBeProvided catch (e) {
       printError(
         e.errMsg(),
         isJson: isJson,
-        code: ExitCode.osFile,
+        code: .osFile,
       );
       return ExitCode.osFile.code;
-    } catch (e) {
+    } on Object catch (e, stackTrace) {
       final message = 'An unexpected error occurred: $e';
       if (isJson) {
-        _console
-            .writeLine(_formatJsonError(message.sanitize(), ExitCode.software));
+        _console.writeLine(_formatJsonError(message.sanitize(), .software));
       } else {
         _console.writeErrorLine(message.sanitize());
+        if (isVerbose) {
+          _console.writeErrorLine(stackTrace.toString().sanitize());
+        }
       }
       return ExitCode.software.code;
     }
@@ -181,7 +255,7 @@ class CoverCommandRunner extends CompletionCommandRunner<int> {
 
   @override
   Future<int?> runCommand(ArgResults topLevelResults) async {
-    if (topLevelResults['version'] == true) {
+    if (topLevelResults.flag(versionFlag)) {
       final version = await getVersion();
       _console.writeLine(version);
       return ExitCode.success.code;

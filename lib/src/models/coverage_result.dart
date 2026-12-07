@@ -1,21 +1,18 @@
 import 'package:cover/src/extensions/double_extension.dart';
 import 'package:cover/src/extensions/record_extension.dart';
+import 'package:cover/src/models/diff_coverage_result.dart';
 import 'package:lcov_parser/lcov_parser.dart';
 
-class CoverageResult {
-  const CoverageResult({
-    required this.coverage,
-    required this.files,
-    this.baselineCoverage,
-  });
-
-  final double coverage;
-  final List<Record> files;
-  final double? baselineCoverage;
-
+class const CoverageResult({
+  required final double coverage,
+  required final List<Record> files,
+  final double? baselineCoverage,
+  final DiffCoverageResult? diffResult,
+}) {
   bool passesThresholds({
     required double minCoverage,
     double? fileMinCoverage,
+    double? diffMinCoverage,
   }) {
     if (coverage < minCoverage) return false;
     if (baselineCoverage != null && coverage < baselineCoverage!) {
@@ -28,15 +25,22 @@ class CoverageResult {
         }
       }
     }
+    if (diffMinCoverage != null &&
+        diffResult != null &&
+        diffResult!.coverage < diffMinCoverage) {
+      return false;
+    }
     return true;
   }
 
   Map<String, dynamic> toJson({
     required double minCoverage,
     double? fileMinCoverage,
+    double? diffMinCoverage,
     List<String> excludePaths = const [],
     bool excludeGenerated = false,
     bool failuresOnly = false,
+    bool changedOnly = false,
   }) {
     final delta = baselineCoverage != null
         ? (coverage - baselineCoverage!).roundToDoubleWithPrecision(2)
@@ -50,18 +54,26 @@ class CoverageResult {
     return {
       'coverage': coverage,
       'min_coverage': minCoverage,
-      if (fileMinCoverage != null) 'file_min_coverage': fileMinCoverage,
+      'file_min_coverage': ?fileMinCoverage,
       'baseline_coverage': baselineCoverage,
       'delta': delta,
       'passed': passesThresholds(
         minCoverage: minCoverage,
         fileMinCoverage: fileMinCoverage,
+        diffMinCoverage: diffMinCoverage,
       ),
       'timestamp': DateTime.now().toIso8601String(),
       'files_count': files.length,
       'exclude_generated': excludeGenerated,
       'excluded_paths': excludePaths,
       'failures_only': failuresOnly,
+      if (diffResult != null) ...{
+        'diff_coverage': diffResult!.coverage,
+        'diff_lines_found': diffResult!.linesFound,
+        'diff_lines_hit': diffResult!.linesHit,
+        'diff_min_coverage': ?diffMinCoverage,
+        if (changedOnly) 'changed_only': true,
+      },
       'files': filesToSerialize.map((file) => file.toJson()).toList(),
     };
   }

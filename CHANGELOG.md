@@ -1,3 +1,11 @@
+## 0.10.0
+
+- **Chore**: Migrate package and workspace to **Dart `^3.13.0`** and upgrade `analysis_options.yaml` to `very_good_analysis` `10.0.0`, adopting primary constructors, dot shorthands, and null-aware collection elements without breaking any public API signatures.
+- **Feat**: Added declarative configuration support via `cover.yaml` (or `cover:` section in `pubspec.yaml`), `--config`, and the `cover init` command.
+- **Feat**: Added differential Git coverage analysis with `--diff` (Git ref or `.diff`/`.patch` file), `--diff-min-coverage`, and `--changed-only`.
+- **Feat**: Added native LCOV export/merging via `--output-lcov` (`-l`) to convert Dart VM `.json` or mixed coverage directories into a standard `.info` file.
+- **Feat**: Added `--report-file` (`-o`), `--badge` (SVG badge generation), `--[no-]color` (with automatic `NO_COLOR` support), `--verbose`, and `--allow-external-paths`.
+
 ## 0.9.1
 
 - **Fix**: Return exit code `0` (`ExitCode.success`) when invoking `--help`, `help`, or `check --help`, and register `check` options on `CheckCoverageCommand` so `cover check --help` displays full subcommand usage.

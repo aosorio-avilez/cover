@@ -70,8 +70,7 @@ void main() {
       },
     );
 
-    test(
-        'Path Traversal: should throw when accessing symlink pointing outside '
+    test('Path Traversal: should throw when accessing symlink pointing outside '
         'working directory', () async {
       final tempDir = await Directory.systemTemp.createTemp(
         'cover_security_symlink',
@@ -205,7 +204,6 @@ void main() {
           final service = CoverageService(currentDirectory: workDir);
           final result = await service.checkCoverage(
             filePath: 'coverage',
-            minCoverage: 100,
           );
 
           expect(result.files.length, 1);

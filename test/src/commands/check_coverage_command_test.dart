@@ -138,8 +138,8 @@ void main() {
       ]);
 
       expect(exitCode, ExitCode.success.code);
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final jsonOutput = captured.first as String;
       final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
@@ -194,8 +194,8 @@ void main() {
       ]);
 
       expect(exitCode, ExitCode.success.code);
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final jsonOutput = captured.first as String;
       final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
@@ -236,8 +236,8 @@ void main() {
       ]);
 
       expect(exitCode, ExitCode.fail.code);
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final jsonOutput = captured.first as String;
       final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
@@ -253,26 +253,25 @@ void main() {
   );
 
   test(
-      'verify check coverage command fails when coverage regresses from baseline',
-      () async {
-    final exitCode = await runner.run([
-      'check',
-      '--path',
-      'test/stubs/lcov_incomplete.info', // 94.52%
-      '--baseline',
-      'test/stubs/lcov_complete.info', // 100%
-      '--min-coverage',
-      '0',
-    ]);
+    'verify check coverage command fails when coverage regresses from baseline',
+    () async {
+      final exitCode = await runner.run([
+        'check',
+        '--path',
+        'test/stubs/lcov_incomplete.info', // 94.52%
+        '--baseline',
+        'test/stubs/lcov_complete.info', // 100%
+        '--min-coverage',
+        '0',
+      ]);
 
-    expect(exitCode, ExitCode.fail.code);
-    verify(() => console.writeLine(any(), any()))
-        .called(3); // min, baseline, current
-  });
+      expect(exitCode, ExitCode.fail.code);
+      verify(() => console.writeLine(any(), any()))
+          .called(3); // min, baseline, current
+    },
+  );
 
-  test(
-      'verify check coverage command succeeds when coverage is higher than baseline',
-      () async {
+  test('verify check coverage command succeeds when coverage is higher than baseline', () async {
     final exitCode = await runner.run([
       'check',
       '--path',
@@ -284,56 +283,62 @@ void main() {
     expect(exitCode, ExitCode.success.code);
   });
 
-  test('verify check coverage command JSON includes baseline and delta',
-      () async {
-    final exitCode = await runner.run([
-      'check',
-      '--path',
-      'test/stubs/lcov_incomplete.info', // 94.52%
-      '--baseline',
-      'test/stubs/lcov_complete.info', // 100%
-      '--json',
-    ]);
+  test(
+    'verify check coverage command JSON includes baseline and delta',
+    () async {
+      final exitCode = await runner.run([
+        'check',
+        '--path',
+        'test/stubs/lcov_incomplete.info', // 94.52%
+        '--baseline',
+        'test/stubs/lcov_complete.info', // 100%
+        '--json',
+      ]);
 
-    expect(exitCode, ExitCode.fail.code);
-    final captured =
-        verify(() => console.writeLine(captureAny(), any())).captured;
-    final jsonOutput = captured.first as String;
-    final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
+      expect(exitCode, ExitCode.fail.code);
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
+      final jsonOutput = captured.first as String;
+      final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
-    expect(decoded['baseline_coverage'], 100.0);
-    expect(decoded['delta'], -5.48);
-    expect(decoded['passed'], isFalse);
-  });
+      expect(decoded['baseline_coverage'], 100.0);
+      expect(decoded['delta'], -5.48);
+      expect(decoded['passed'], isFalse);
+    },
+  );
 
-  test('verify check coverage command catches ArgumentError gracefully',
-      () async {
-    final mockService = MockCoverageService();
-    final customRunner =
-        CoverCommandRunner(console: console, service: mockService);
+  test(
+    'verify check coverage command catches ArgumentError gracefully',
+    () async {
+      final mockService = MockCoverageService();
+      final customRunner = CoverCommandRunner(
+        console: console,
+        service: mockService,
+      );
 
-    when(
-      () => mockService.checkCoverage(
-        filePath: any(named: 'filePath'),
-        minCoverage: any(named: 'minCoverage'),
-        excludePaths: any(named: 'excludePaths'),
-        excludeGenerated: any(named: 'excludeGenerated'),
-        baselinePath: any(named: 'baselinePath'),
-      ),
-    ).thenThrow(ArgumentError('Mock invalid argument'));
+      when(
+        () => mockService.checkCoverage(
+          filePath: any(named: 'filePath'),
+          minCoverage: any(named: 'minCoverage'),
+          excludePaths: any(named: 'excludePaths'),
+          excludeGenerated: any(named: 'excludeGenerated'),
+          baselinePath: any(named: 'baselinePath'),
+        ),
+      ).thenThrow(ArgumentError('Mock invalid argument'));
 
-    final exitCode = await customRunner.run([
-      'check',
-      '--path',
-      'test/stubs/lcov_complete.info',
-    ]);
+      final exitCode = await customRunner.run([
+        'check',
+        '--path',
+        'test/stubs/lcov_complete.info',
+      ]);
 
-    expect(exitCode, ExitCode.usage.code);
-    final captured =
-        verify(() => console.writeErrorLine(captureAny())).captured;
-    final message = captured.first as String;
-    expect(message, contains('Mock invalid argument'));
-  });
+      expect(exitCode, ExitCode.usage.code);
+      final captured = verify(() => console.writeErrorLine(captureAny()))
+          .captured;
+      final message = captured.first as String;
+      expect(message, contains('Mock invalid argument'));
+    },
+  );
 
   test(
     'verify check coverage command filters table with --failures-only flag',
@@ -401,8 +406,8 @@ void main() {
       ]);
 
       expect(exitCode, ExitCode.success.code);
-      final captured =
-          verify(() => console.writeLine(captureAny(), any())).captured;
+      final captured = verify(() => console.writeLine(captureAny(), any()))
+          .captured;
       final jsonOutput = captured.first as String;
       final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
@@ -535,8 +540,8 @@ void main() {
         ]);
 
         expect(exitCode, ExitCode.success.code);
-        final captured =
-            verify(() => console.writeLine(captureAny(), any())).captured;
+        final captured = verify(() => console.writeLine(captureAny(), any()))
+            .captured;
         final jsonOutput = captured.first as String;
         final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 
@@ -560,8 +565,8 @@ void main() {
         ]);
 
         expect(exitCode, ExitCode.fail.code);
-        final captured =
-            verify(() => console.writeLine(captureAny(), any())).captured;
+        final captured = verify(() => console.writeLine(captureAny(), any()))
+            .captured;
         final jsonOutput = captured.first as String;
         final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
 

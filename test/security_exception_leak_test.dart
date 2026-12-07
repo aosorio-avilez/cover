@@ -25,8 +25,8 @@ void main() {
       expect(exitCode, equals(ExitCode.usage.code));
 
       // Verify error message was printed
-      final captured =
-          verify(() => console.writeErrorLine(captureAny())).captured;
+      final captured = verify(() => console.writeErrorLine(captureAny()))
+          .captured;
       final message = captured.first as String;
 
       // Verify the message indicates a parsing failure and NOT a raw internal error

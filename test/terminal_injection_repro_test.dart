@@ -13,30 +13,32 @@ void main() {
     console = ConsoleMock();
   });
 
-  test('Terminal Injection: FormatException message should be sanitized',
-      () async {
-    final service = CoverageServiceMock();
-    final runner = CoverCommandRunner(console: console, service: service);
-    const maliciousMsg = 'Malformed input\x1B[31mHACKED\x1B[0m';
+  test(
+    'Terminal Injection: FormatException message should be sanitized',
+    () async {
+      final service = CoverageServiceMock();
+      final runner = CoverCommandRunner(console: console, service: service);
+      const maliciousMsg = 'Malformed input\x1B[31mHACKED\x1B[0m';
 
-    when(
-      () => service.checkCoverage(
-        filePath: any(named: 'filePath'),
-        minCoverage: any(named: 'minCoverage'),
-        excludePaths: any(named: 'excludePaths'),
-      ),
-    ).thenAnswer((_) async => throw const FormatException(maliciousMsg));
+      when(
+        () => service.checkCoverage(
+          filePath: any(named: 'filePath'),
+          minCoverage: any(named: 'minCoverage'),
+          excludePaths: any(named: 'excludePaths'),
+        ),
+      ).thenAnswer((_) async => throw const FormatException(maliciousMsg));
 
-    await runner.run(['check']);
+      await runner.run(['check']);
 
-    final captured =
-        verify(() => console.writeErrorLine(captureAny())).captured;
-    final errorMessage = captured.first as String;
+      final captured = verify(() => console.writeErrorLine(captureAny()))
+          .captured;
+      final errorMessage = captured.first as String;
 
-    expect(
-      errorMessage,
-      isNot(contains('\x1B[31m')),
-      reason: 'Error message should be sanitized of ANSI escape sequences',
-    );
-  });
+      expect(
+        errorMessage,
+        isNot(contains('\x1B[31m')),
+        reason: 'Error message should be sanitized of ANSI escape sequences',
+      );
+    },
+  );
 }

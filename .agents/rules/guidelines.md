@@ -4,7 +4,7 @@ Primary guide for AI agents and developers working on `cover`, a pure Dart CLI c
 
 ## 1. Tech Stack & Environment
 
-- **Language:** Dart (`^3.6.0` on `0.9.x` patch line; `^3.13.0` starting on `0.10.0+`).
+- **Language:** Dart (`^3.13.0`, adopting primary constructors, dot shorthands, and null-aware collection elements).
 - **SDK Management (FVM vs CI):** Local environments use **FVM** (`fvm dart ...`) when global `dart` is not in `PATH`; CI runs standard `dart` via `setup-dart`.
 - **Workspace:** Dart Workspaces (`pubspec.yaml` + `example/`) managed with `melos`.
 - **CLI & Core:** `package:args` (`CommandRunner<int>`), `package:cli_completion`, `package:dart_console`, `package:lcov_parser`, `package:pubspec_parse`, `package:path`, `package:yaml`.
