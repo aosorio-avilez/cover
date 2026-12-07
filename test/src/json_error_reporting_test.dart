@@ -151,5 +151,17 @@ void main() {
       expect(exitCode, ExitCode.software.code);
       verify(() => console.writeErrorLine(any())).called(1);
     });
+
+    test(
+      'should include stack trace when --verbose is provided on runner crash',
+      () async {
+        final runner = _CrashingCoverCommandRunner(console: console);
+
+        final exitCode = await runner.run(['--verbose']);
+
+        expect(exitCode, ExitCode.software.code);
+        verify(() => console.writeErrorLine(any())).called(2);
+      },
+    );
   });
 }

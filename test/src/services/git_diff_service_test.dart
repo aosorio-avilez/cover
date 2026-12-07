@@ -129,5 +129,21 @@ index 111..222 100644
         expect(eval.coverage, 100.0);
       },
     );
+
+    test(
+      'parses CRLF line endings and exercises default process runner',
+      () async {
+        final service = GitDiffService();
+        final crlfDiff = service.parseUnifiedDiff(
+          '+++ b/lib/crlf.dart\r\n@@ -1,0 +5,2 @@\r\n+line5\r\n+line6\r\n',
+        );
+        expect(crlfDiff['lib/crlf.dart'], {5, 6});
+
+        await expectLater(
+          service.getChangedLines('nonexistent_git_ref_010'),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

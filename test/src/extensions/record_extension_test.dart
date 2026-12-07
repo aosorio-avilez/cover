@@ -172,6 +172,9 @@ void main() {
       final rowWithUncovered = record.toMarkdownRow(showUncovered: true);
       expect(rowWithUncovered, '| 🔴 | test.dart | 2 | 1 | 50.0% | 1 |');
 
+      final plainRow = record.toRow(useColor: false);
+      expect(plainRow[3], '50.0%');
+
       await file.delete();
     });
   });

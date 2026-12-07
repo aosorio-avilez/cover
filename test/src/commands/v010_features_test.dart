@@ -9,6 +9,7 @@ import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
 import '../../mocks/console_mock.dart';
+import '../../mocks/coverage_service_mock.dart';
 
 void main() {
   late Console console;
@@ -229,5 +230,38 @@ display_files: false
       '105',
     ]);
     expect(invalidDiffMin, ExitCode.usage.code);
+
+    final emptyExcludeExit = await runner.run([
+      'check',
+      '--path',
+      'lcov.info',
+      '--excluded-paths',
+      '',
+      '--min-coverage',
+      '0',
+      '--no-display-files',
+    ]);
+    expect(emptyExcludeExit, ExitCode.success.code);
+
+    final mockService = CoverageServiceMock();
+    when(
+      () => mockService.checkCoverage(
+        filePath: any(named: 'filePath'),
+        minCoverage: any(named: 'minCoverage'),
+        excludePaths: any(named: 'excludePaths'),
+        excludeGenerated: any(named: 'excludeGenerated'),
+        baselinePath: any(named: 'baselinePath'),
+        allowExternalPaths: any(named: 'allowExternalPaths'),
+      ),
+    ).thenThrow(StateError('boom'));
+
+    final crashingRunner = CoverCommandRunner(
+      console: console,
+      service: mockService,
+      currentDirectory: tempDir,
+    );
+    final crashCode = await crashingRunner.run(['check', '--verbose']);
+    expect(crashCode, ExitCode.software.code);
+    verify(() => console.writeErrorLine(any())).called(greaterThanOrEqualTo(2));
   });
 }

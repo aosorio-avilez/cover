@@ -326,7 +326,7 @@ class CheckCoverageCommand extends Command<int> {
     } on FormatException catch (e) {
       return _handleError(e.message, isJson: isJson, code: .usage);
     } on Object catch (e, stackTrace) {
-      final isVerbose = _getFlag(verboseArgumentName) ?? false;
+      final isVerbose = _getExplicitFlag(verboseArgumentName) ?? false;
       final code = _handleError(
         'An unexpected error occurred: $e',
         isJson: isJson,
@@ -732,22 +732,6 @@ class CheckCoverageCommand extends Command<int> {
     return _getExplicitFlag(name) ?? configDefault;
   }
 
-  String? _getOption(String name) {
-    return _getExplicitOption(name) ??
-        globalResults?.option(name) ??
-        argResults?.option(name);
-  }
-
-  bool? _getFlag(String name) {
-    return _getExplicitFlag(name) ??
-        ((argResults?.wasParsed(name) ?? false)
-            ? argResults?.flag(name)
-            : null) ??
-        ((globalResults?.wasParsed(name) ?? false)
-            ? globalResults?.flag(name)
-            : null);
-  }
-
   double getMinCoverageArgument({double? configDefault}) {
     final minCoverageArg = _getExplicitOption(minCoverageArgumentName);
 
@@ -756,14 +740,6 @@ class CheckCoverageCommand extends Command<int> {
     }
 
     return _parsePercentage(minCoverageArg, minCoverageArgumentName);
-  }
-
-  String getPathArgument() {
-    return _getOption(filePathArgumentName) ?? defaultFilePath;
-  }
-
-  bool getDisplayFilesArgument() {
-    return _getFlag(displayFilesArgumentName) ?? defaultDisplayFiles;
   }
 
   List<String> getExcludePathsArgument({List<String>? configDefault}) {
@@ -777,32 +753,17 @@ class CheckCoverageCommand extends Command<int> {
     return explicit.split(',').map((e) => e.trim()).toList();
   }
 
-  bool getExcludeGeneratedArgument() {
-    return _getFlag(excludeGeneratedArgumentName) ?? defaultExcludeGenerated;
-  }
-
   bool getJsonArgument() {
-    return _getFlag(jsonFlag) ?? false;
+    return _getExplicitFlag(jsonFlag) ?? false;
   }
 
   bool getMarkdownArgument() {
-    return _getFlag(markdownFlag) ?? false;
-  }
-
-  bool getShowUncoveredArgument() {
-    return _getFlag(showUncoveredArgumentName) ?? defaultShowUncovered;
+    return _getExplicitFlag(markdownFlag) ?? false;
   }
 
   bool getGitHubAnnotationsArgument() {
-    return _getFlag(githubAnnotationsArgumentName) ?? defaultGithubAnnotations;
-  }
-
-  String? getBaselineArgument() {
-    return _getOption(baselineArgumentName);
-  }
-
-  bool getFailuresOnlyArgument() {
-    return _getFlag(failuresOnlyArgumentName) ?? defaultFailuresOnly;
+    return _getExplicitFlag(githubAnnotationsArgumentName) ??
+        defaultGithubAnnotations;
   }
 
   double? getFileMinCoverageArgument({double? configDefault}) {
